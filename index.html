@@ -867,7 +867,7 @@ const isCJK = s => /[\u3000-\u9fff\uff00-\uffef]/.test(s), CANVAS_CJK = '"PingFa
 const fmt = n => Math.round(n).toLocaleString(LOCALE[OPT.lang] || 'pt-BR');
 
 /* ============================== mapa da música ============================== */
-const APP_VERSION = '20';   // subir junto com VERSION em sw.js a cada publicação
+const APP_VERSION = '21';   // subir junto com VERSION em sw.js a cada publicação
 const BPM = 120, BEAT = 60 / BPM, MEAS = BEAT * 4, S8 = BEAT / 2, S16 = BEAT / 4;
 const BLOCK_START = [4, 14, 24], TOTAL_MEAS = 36;
 // manobra de cada etapa do bloco: [tipo (0 deslize, 1 giro, 2 salto), nível dentro do tipo]
