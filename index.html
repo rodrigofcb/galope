@@ -51,6 +51,9 @@ body{height:100%;margin:0;background:var(--deep);color:var(--ink);font-family:va
 #app.turn1,#app.turn3{position:absolute;max-width:none;margin:0;width:min(100dvh,58dvw);height:100dvw;left:calc((100dvw - min(100dvh,58dvw)) / 2);top:calc((100dvh - 100dvw) / 2)}
 #app.turn1{rotate:90deg}
 #app.turn3{rotate:-90deg}
+/* cópia de teste: moldura nas bordas do app e medidas da tela na abertura, para conferir no aparelho */
+#app.testb::after{content:"";position:absolute;inset:0;border:3px solid var(--pink);pointer-events:none;z-index:20}
+#scrDiag{position:absolute;left:10px;right:10px;top:46%;margin:0;z-index:2;font-family:var(--f-pixel);font-size:9px;line-height:1.55;letter-spacing:.02em;color:var(--gold);background:rgba(11,7,32,.82);padding:5px 8px;border-radius:6px;text-align:left;pointer-events:none;white-space:pre-wrap}
 [hidden]{display:none!important}
 #view{position:absolute;inset:0;width:100%;height:100%;display:block;image-rendering:crisp-edges;image-rendering:pixelated}
 
@@ -627,6 +630,28 @@ const store = {
 };
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const app = $('#app');
+
+/* --------- iPhone aberto pelo ícone da Tela de Início: a página vem mais baixa que a tela --------- */
+// No iOS 26 e 27 o app instalado é desenhado desde o topo da tela (atrás da barra de status), mas a altura da página
+// (100%, innerHeight, dvh) vem sem a faixa da barra, e sobra embaixo uma faixa vazia do tamanho dela. Quando a diferença
+// é exatamente essa, a página assume a altura da tela inteira.
+const IOS_APP = navigator.standalone === true;   // só o Safari do iOS tem essa propriedade
+const SCRN = { on: false, sh: 0, st: 0, sb: 0, probe: null, maxY: 0 };
+function safeInsets() {
+  let q = SCRN.probe;
+  if (!q) { q = SCRN.probe = document.createElement('div'); q.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)'; document.body.appendChild(q); }
+  const cs = getComputedStyle(q); SCRN.st = parseFloat(cs.paddingTop) || 0; SCRN.sb = parseFloat(cs.paddingBottom) || 0;
+}
+function fitScreen() {
+  if (!IOS_APP) return;
+  safeInsets();
+  const port = innerHeight >= innerWidth, sh = port ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height), gap = sh - innerHeight;
+  const on = SCRN.st > 0 && gap > 1 && Math.abs(gap - SCRN.st) <= 3;
+  SCRN.sh = sh; SCRN.on = on;
+  document.documentElement.style.height = on ? sh + 'px' : '';
+  if (on && (scrollX || scrollY)) scrollTo(0, 0);
+}
+fitScreen();
 
 /* ============================== idiomas ============================== */
 const STR = {
@@ -6591,13 +6616,36 @@ const WORLD_MESHES = []; scene.traverse(o => { if (o.isMesh && o.geometry && o.g
 PL.push(makePlayer(0), makePlayer(1));
 setTwo(false); updReplayBtns();
 applyI18n(); syncOptUI();
-addEventListener('resize', () => { updTurn(); layout(); }); if (window.ResizeObserver) new ResizeObserver(layout).observe(app);
+addEventListener('resize', () => { fitScreen(); updTurn(); layout(); scrDiag(); }); if (window.ResizeObserver) new ResizeObserver(layout).observe(app);
+if (IOS_APP) {
+  addEventListener('orientationchange', () => setTimeout(() => { fitScreen(); scrDiag(); }, 350)); addEventListener('pageshow', fitScreen);
+  addEventListener('scroll', () => { if (SCRN.on && (scrollX || scrollY)) scrollTo(0, 0); }, { passive: true });   // a página mais alta que a janela não pode rolar
+}
+// cópia de teste (a publicação troca APP_VERSION por "N teste <commit>"): moldura rosa nas bordas do app e medidas da tela
+const TEST_BUILD = APP_VERSION.includes(' teste ');
+function scrDiag() {
+  if (!TEST_BUILD) return;
+  let el = $('#scrDiag');
+  if (!el) {
+    el = document.createElement('p'); el.id = 'scrDiag'; $('#title').appendChild(el); app.classList.add('testb');
+    addEventListener('pointerdown', e => { if (e.clientY > SCRN.maxY) { SCRN.maxY = Math.round(e.clientY); scrDiag(); } }, true);
+  }
+  safeInsets();
+  const q = SCRN.probe, unit = u => { q.style.height = '100' + u; const h = q.getBoundingClientRect().height; q.style.height = '0'; return Math.round(h); };
+  const vv = window.visualViewport, ua = navigator.userAgent, os = (/OS (\d+[_.]\d+(?:[_.]\d+)?)/.exec(ua) || /Android (\d+(?:\.\d+)?)/.exec(ua) || ['', '?'])[1].replace(/_/g, '.');
+  el.textContent = `tela ${screen.width}×${screen.height} · janela ${innerWidth}×${innerHeight}` + (vv ? ` · vv ${Math.round(vv.width)}×${Math.round(vv.height)}+${Math.round(vv.offsetTop)}` : '')
+    + `\npágina ${app.clientWidth}×${app.clientHeight} · topo ${SCRN.st} · base ${SCRN.sb} · ajuste ${SCRN.on ? 'sim' : 'não'}`
+    + `\nvh ${unit('vh')} · lvh ${unit('lvh')} · dvh ${unit('dvh')} · svh ${unit('svh')}`
+    + `\n${/iPhone|iPad/.test(ua) ? 'iOS' : /Android/.test(ua) ? 'Android' : 'outro'} ${os} · ícone ${IOS_APP || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches ? 'sim' : 'não'} · toque mais baixo ${SCRN.maxY}`;
+}
+scrDiag();
 if (document.fonts && document.fonts.load) document.fonts.load('11px Silkscreen').catch(() => {});
 requestAnimationFrame(frame);
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 
 // ganchos para testes
 window.UG = {
+  scr: () => ({ on: SCRN.on, sh: SCRN.sh, st: SCRN.st, sb: SCRN.sb, ih: innerHeight, html: document.documentElement.clientHeight, app: [app.clientWidth, app.clientHeight], test: TEST_BUILD }),
   state: () => ({ screen: state.screen, two: state.two, paused: state.paused, songT: state.songT, mi: state.mi, ended: state.ended,
     p: ACTIVE.map(pl => ({ score: pl.score, chain: pl.chain, anim: pl.anim.kind, lvl: pl.anim.lvl, stats: pl.stats, found: [...pl.found], max: pl.max, syncPts: pl.syncPts, auto: pl.auto, s: +pl.base.s.toFixed(2) })) }),
   start: o => startRun(o || {}),
