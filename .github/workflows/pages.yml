@@ -36,6 +36,15 @@ jobs:
             sed -i -e "s#src=\"mp-net.js\"#src=\"mp-net.js?v=$sha\"#" -e "s#navigator.serviceWorker.register('sw.js')#Promise.resolve()#" -e "s#const APP_VERSION = '\([0-9]*\)'#const APP_VERSION = '\1 teste $sha'#" _site/dupla/index.html
             sed -i -e "s#'vendor/peerjs.min.js'#'vendor/peerjs.min.js?v=$sha'#g" _site/dupla/mp-net.js
           fi
+          # ajustes em teste do jogo principal em /teste/: .github/teste.txt guarda o commit publicado (mudar o arquivo republica).
+          # Leva o manifesto (com outro nome) para poder ir à Tela de Início do iPhone como o jogo; sem service worker.
+          if [ -f .github/teste.txt ] && ref=$(grep -v '^#' .github/teste.txt | head -1) && [ -n "$ref" ] && git fetch --depth 1 origin "$ref"; then
+            mkdir _teste _site/teste && git archive FETCH_HEAD | tar -x -C _teste
+            cp -r _teste/index.html _teste/manifest.webmanifest _teste/icons _teste/fonts _teste/vendor _site/teste/
+            sha=$(git rev-parse --short FETCH_HEAD)
+            sed -i -e "s#navigator.serviceWorker.register('sw.js')#Promise.resolve()#" -e "s#const APP_VERSION = '\([0-9]*\)'#const APP_VERSION = '\1 teste $sha'#" -e 's#name="apple-mobile-web-app-title" content="[^"]*"#name="apple-mobile-web-app-title" content="Galope teste"#' _site/teste/index.html
+            sed -i -e 's#"name": "[^"]*"#"name": "Galope teste"#' -e 's#"short_name": "[^"]*"#"short_name": "Galope teste"#' _site/teste/manifest.webmanifest
+          fi
           echo "::notice::site montado com $(find _site -type f | wc -l) arquivos"
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

@@ -1,0 +1,2 @@
+# commit publicado em /teste/ (ajustes em teste do jogo principal; ramo v21)
+1819c2d44267f950d2b39c74ba65335482ae8796
