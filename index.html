@@ -41,6 +41,8 @@
   --f-display:"Titan One","Arial Rounded MT Bold",ui-rounded,"PingFang SC","Hiragino Sans GB","Noto Sans SC","Noto Sans CJK SC","Source Han Sans SC","Microsoft YaHei",system-ui,sans-serif;
   --f-body:"M PLUS Rounded 1c",ui-rounded,"PingFang SC","Hiragino Sans GB","Noto Sans SC","Noto Sans CJK SC","Source Han Sans SC","Microsoft YaHei",system-ui,sans-serif;
   --f-pixel:"Silkscreen",ui-monospace,"Courier New","PingFang SC","Hiragino Sans GB","Noto Sans SC","Noto Sans CJK SC","Source Han Sans SC","Microsoft YaHei",monospace;
+  --st:env(safe-area-inset-top,0px);   /* área segura do topo (barra de status, câmera) */
+  --band:0px;
   color-scheme:dark;
 }
 html{height:100%;box-sizing:border-box;background:var(--deep)}
@@ -51,6 +53,15 @@ body{height:100%;margin:0;background:var(--deep);color:var(--ink);font-family:va
 #app.turn1,#app.turn3{position:absolute;max-width:none;margin:0;width:min(100dvh,58dvw);height:100dvw;left:calc((100dvw - min(100dvh,58dvw)) / 2);top:calc((100dvh - 100dvw) / 2)}
 #app.turn1{rotate:90deg}
 #app.turn3{rotate:-90deg}
+/* iPhone aberto pelo ícone: o app vai até o topo, atrás da barra de status, onde ficam a ilha da câmera e o desfoque do
+   sistema (que passa um pouco da área segura). Com um jogador, o que fica no topo desce; na dupla, em que a metade de cima
+   é de quem está do outro lado (cascos e botões na borda de cima), o app inteiro começa abaixo dessa faixa. */
+html.iosapp{--st:calc(env(safe-area-inset-top,0px) * 1.2);--band:calc(env(safe-area-inset-top,0px) * 1.2)}
+html.iosapp #app.two:not(.turn1):not(.turn3){--st:0px;margin-top:var(--band);height:calc(100% - var(--band))}
+/* cópia de teste: moldura nas bordas do app e medidas da tela na abertura, para conferir no aparelho */
+#app.testb::after{content:"";position:absolute;inset:0;border:3px solid var(--pink);pointer-events:none;z-index:20}
+#app.testb::before{content:"base da página · " attr(data-h);position:absolute;left:50%;bottom:5px;translate:-50% 0;font:9px var(--f-pixel);letter-spacing:.06em;color:var(--pink);background:rgba(11,7,32,.82);padding:1px 6px;border-radius:4px;pointer-events:none;z-index:20;text-transform:uppercase;white-space:nowrap}
+#scrDiag{position:absolute;left:10px;right:10px;top:32%;margin:0;z-index:2;font-family:var(--f-pixel);font-size:9px;line-height:1.55;letter-spacing:.02em;color:var(--gold);background:rgba(11,7,32,.82);padding:5px 8px;border-radius:6px;text-align:left;pointer-events:none;white-space:pre-wrap}
 [hidden]{display:none!important}
 #view{position:absolute;inset:0;width:100%;height:100%;display:block;image-rendering:crisp-edges;image-rendering:pixelated}
 
@@ -73,7 +84,7 @@ body{height:100%;margin:0;background:var(--deep);color:var(--ink);font-family:va
 
 /* HUD */
 .hud::before{content:'';position:absolute;inset:0 0 -40px;background:linear-gradient(180deg,rgba(11,7,32,.78),rgba(11,7,32,0));z-index:-1}
-.hud{position:absolute;top:0;left:0;right:0;z-index:1;display:grid;grid-template-columns:1fr auto 1fr;align-items:start;gap:8px;padding:max(12px,env(safe-area-inset-top)) 14px 0;pointer-events:none}
+.hud{position:absolute;top:0;left:0;right:0;z-index:1;display:grid;grid-template-columns:1fr auto 1fr;align-items:start;gap:8px;padding:max(12px,var(--st)) 14px 0;pointer-events:none}
 .two .hud{padding:9px 12px 0}
 .score{display:flex;flex-direction:column;gap:3px;font-family:var(--f-pixel);text-shadow:0 2px 0 var(--outline)}
 .score .lbl{font-size:9px;letter-spacing:.14em;color:var(--muted)}
@@ -162,7 +173,7 @@ body{height:100%;margin:0;background:var(--deep);color:var(--ink);font-family:va
 @keyframes cardOut{to{opacity:0;scale:1.08}}
 
 /* Telas */
-.screen{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;padding-block:max(28px,env(safe-area-inset-top)) max(22px,env(safe-area-inset-bottom));padding-inline:20px;gap:14px;text-align:center;z-index:3}
+.screen{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;padding-block:max(28px,var(--st)) max(22px,env(safe-area-inset-bottom));padding-inline:20px;gap:14px;text-align:center;z-index:3}
 .panelS{justify-content:safe center;background:var(--panel);overflow-y:auto;touch-action:pan-y}
 #title{justify-content:space-between;background:linear-gradient(180deg,rgba(11,7,32,.6) 0%,rgba(11,7,32,0) 30%,rgba(11,7,32,0) 52%,rgba(11,7,32,.9) 78%)}
 .logo{display:flex;flex-direction:column;align-items:center;line-height:.9;margin-top:9%}
@@ -186,7 +197,7 @@ body{height:100%;margin:0;background:var(--deep);color:var(--ink);font-family:va
 .eyebrow{font-family:var(--f-pixel);font-size:10px;letter-spacing:.16em;color:var(--gold);margin:0;text-transform:uppercase}
 h2{font-family:var(--f-display);font-weight:400;font-size:30px;margin:0;filter:drop-shadow(0 3px 0 var(--outline))}
 .flags{display:flex;gap:8px}
-#title .flags{position:absolute;top:max(14px,env(safe-area-inset-top));right:14px}
+#title .flags{position:absolute;top:max(14px,var(--st));right:14px}
 #title .ver{position:absolute;left:14px;bottom:max(10px,env(safe-area-inset-bottom));font-family:var(--f-pixel);font-size:9px;letter-spacing:.12em;color:var(--muted);opacity:.55;text-transform:uppercase}
 #aboutS .hint{max-width:40ch}
 #aboutS .ver2{font-family:var(--f-pixel);font-size:10px;letter-spacing:.14em;color:var(--muted);margin:-6px 0 0;text-transform:uppercase}
@@ -325,7 +336,7 @@ div.opt{cursor:default}
 .phc.sunset .pht b{color:#ffe2c0}
 
 /* Replay */
-#rpUI{position:absolute;inset:0;z-index:5;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;padding:max(10px,env(safe-area-inset-top)) 12px max(14px,env(safe-area-inset-bottom))}
+#rpUI{position:absolute;inset:0;z-index:5;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;padding:max(10px,var(--st)) 12px max(14px,env(safe-area-inset-bottom))}
 #rpUI button{pointer-events:auto}
 #rpUI.q3,#rpUI.q1{inset:auto;left:50%;top:50%;width:100cqh;height:100cqw;translate:-50% -50%;rotate:-90deg}
 #rpUI.q1{rotate:90deg}
@@ -628,6 +639,38 @@ const store = {
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const app = $('#app');
 
+/* --------- iPhone aberto pelo ícone da Tela de Início: a página vem mais baixa que a tela --------- */
+// No iOS 26 e 27 o app instalado é desenhado desde o topo da tela (atrás da barra de status), mas a altura da página
+// (100%, innerHeight, dvh) vem sem a faixa da barra, e sobra embaixo uma faixa vazia do tamanho dela. Quando a diferença
+// é exatamente essa, a página assume a altura da tela inteira.
+const IOS_APP = navigator.standalone === true;   // só o Safari do iOS tem essa propriedade
+if (IOS_APP) document.documentElement.classList.add('iosapp');
+const SCRN = { on: false, sh: 0, st: 0, sb: 0, probe: null, maxY: 0, log: [], last: '' };
+function safeInsets() {
+  let q = SCRN.probe;
+  if (!q) { q = SCRN.probe = document.createElement('div'); q.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)'; document.body.appendChild(q); }
+  const cs = getComputedStyle(q); SCRN.st = parseFloat(cs.paddingTop) || 0; SCRN.sb = parseFloat(cs.paddingBottom) || 0;
+}
+function fitScreen(ev) {
+  if (!IOS_APP) return;
+  safeInsets();
+  const port = innerHeight >= innerWidth, sh = port ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height), gap = sh - innerHeight;
+  // com a página já na altura da tela, a janela passa a acompanhar e a diferença some: depois de ligado, o ajuste
+  // continua enquanto a janela estiver entre a altura curta e a da tela (senão ligaria e desligaria sem parar)
+  const on = port && SCRN.st > 0 && (Math.abs(gap - SCRN.st) <= 3 || (SCRN.on && SCRN.sh === sh && gap >= -1 && gap <= SCRN.st + 3));
+  SCRN.sh = sh; SCRN.on = on;
+  const h = on ? sh + 'px' : '', de = document.documentElement; if (de.style.height !== h) de.style.height = h;
+  if (on && (scrollX || scrollY)) scrollTo(0, 0);
+  scrLog(typeof ev === 'string' ? ev : ev && ev.type || 'início');
+}
+// cópia de teste: histórico das medidas (só quando mudam), para ver no aparelho o que o sistema faz depois do ajuste
+function scrLog(ev) {
+  const vv = window.visualViewport, v = `j${innerHeight} v${vv ? Math.round(vv.height) + '+' + Math.round(vv.offsetTop) : '?'} r${Math.round(scrollY)} p${app.clientHeight} ${SCRN.on ? 'A' : '-'}`;
+  if (v === SCRN.last) return;
+  SCRN.last = v; SCRN.log.push((performance.now() / 1000).toFixed(1) + ' ' + ev + ' ' + v); if (SCRN.log.length > 40) SCRN.log.shift();
+}
+fitScreen();
+
 /* ============================== idiomas ============================== */
 const STR = {
   pt: {
@@ -824,7 +867,7 @@ const isCJK = s => /[\u3000-\u9fff\uff00-\uffef]/.test(s), CANVAS_CJK = '"PingFa
 const fmt = n => Math.round(n).toLocaleString(LOCALE[OPT.lang] || 'pt-BR');
 
 /* ============================== mapa da música ============================== */
-const APP_VERSION = '20';   // subir junto com VERSION em sw.js a cada publicação
+const APP_VERSION = '21';   // subir junto com VERSION em sw.js a cada publicação
 const BPM = 120, BEAT = 60 / BPM, MEAS = BEAT * 4, S8 = BEAT / 2, S16 = BEAT / 4;
 const BLOCK_START = [4, 14, 24], TOTAL_MEAS = 36;
 // manobra de cada etapa do bloco: [tipo (0 deslize, 1 giro, 2 salto), nível dentro do tipo]
@@ -6591,13 +6634,40 @@ const WORLD_MESHES = []; scene.traverse(o => { if (o.isMesh && o.geometry && o.g
 PL.push(makePlayer(0), makePlayer(1));
 setTwo(false); updReplayBtns();
 applyI18n(); syncOptUI();
-addEventListener('resize', () => { updTurn(); layout(); }); if (window.ResizeObserver) new ResizeObserver(layout).observe(app);
+addEventListener('resize', () => { fitScreen('resize'); updTurn(); layout(); scrDiag(); }); if (window.ResizeObserver) new ResizeObserver(layout).observe(app);
+if (IOS_APP) {
+  addEventListener('orientationchange', () => setTimeout(() => { fitScreen('giro'); scrDiag(); }, 350)); addEventListener('pageshow', fitScreen);
+  if (window.visualViewport) visualViewport.addEventListener('resize', () => fitScreen('vv'));
+  addEventListener('scroll', () => { if (SCRN.on && (scrollX || scrollY)) scrollTo(0, 0); }, { passive: true });   // a página mais alta que a janela não pode rolar
+}
+// cópia de teste (a publicação troca APP_VERSION por "N teste <commit>"): moldura rosa nas bordas do app e medidas da tela
+const TEST_BUILD = APP_VERSION.includes(' teste ');
+function scrDiag() {
+  if (!TEST_BUILD) return;
+  let el = $('#scrDiag');
+  if (!el) {
+    el = document.createElement('p'); el.id = 'scrDiag'; $('#title').appendChild(el); app.classList.add('testb');
+    addEventListener('pointerdown', e => { if (e.clientY > SCRN.maxY) { SCRN.maxY = Math.round(e.clientY); scrDiag(); } }, true);
+    setInterval(() => { if (state.screen === 'title') { scrLog('tempo'); scrDiag(); } }, 500);   // sempre com as medidas do momento
+  }
+  safeInsets();
+  const q = SCRN.probe, unit = u => { q.style.height = '100' + u; const h = q.getBoundingClientRect().height; q.style.height = '0'; return Math.round(h); };
+  const vv = window.visualViewport, ua = navigator.userAgent, os = (/OS (\d+[_.]\d+(?:[_.]\d+)?)/.exec(ua) || /Android (\d+(?:\.\d+)?)/.exec(ua) || ['', '?'])[1].replace(/_/g, '.');
+  el.textContent = `tela ${screen.width}×${screen.height} · janela ${innerWidth}×${innerHeight}` + (vv ? ` · vv ${Math.round(vv.width)}×${Math.round(vv.height)}+${Math.round(vv.offsetTop)}` : '')
+    + `\npágina ${app.clientWidth}×${app.clientHeight} · topo ${SCRN.st} · base ${SCRN.sb} · ajuste ${SCRN.on ? 'sim' : 'não'}`
+    + `\nvh ${unit('vh')} · lvh ${unit('lvh')} · dvh ${unit('dvh')} · svh ${unit('svh')}`
+    + `\n${/iPhone|iPad/.test(ua) ? 'iOS' : /Android/.test(ua) ? 'Android' : 'outro'} ${os} · ícone ${IOS_APP || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches ? 'sim' : 'não'} · toque mais baixo ${SCRN.maxY}`
+    + '\n' + SCRN.log.slice(-7).join('\n');
+  app.dataset.h = app.clientHeight;
+}
+scrDiag();
 if (document.fonts && document.fonts.load) document.fonts.load('11px Silkscreen').catch(() => {});
 requestAnimationFrame(frame);
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 
 // ganchos para testes
 window.UG = {
+  scr: () => ({ on: SCRN.on, sh: SCRN.sh, st: SCRN.st, sb: SCRN.sb, ih: innerHeight, html: document.documentElement.clientHeight, app: [app.clientWidth, app.clientHeight], test: TEST_BUILD }),
   state: () => ({ screen: state.screen, two: state.two, paused: state.paused, songT: state.songT, mi: state.mi, ended: state.ended,
     p: ACTIVE.map(pl => ({ score: pl.score, chain: pl.chain, anim: pl.anim.kind, lvl: pl.anim.lvl, stats: pl.stats, found: [...pl.found], max: pl.max, syncPts: pl.syncPts, auto: pl.auto, s: +pl.base.s.toFixed(2) })) }),
   start: o => startRun(o || {}),
