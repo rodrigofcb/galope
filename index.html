@@ -1313,6 +1313,39 @@ SFX.splash = function (at) {
   noise(t, 1.8, sfxBus, .45, 'lowpass', 1400, .6, .01); noise(t + .05, 1.2, sfxBus, .2, 'highpass', 3000, .5, .02);
   const o = AC.createOscillator(), g = AC.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(70, t); o.frequency.exponentialRampToValueAtTime(32, t + .6); env(g, t, .005, .7, .7); o.connect(g); g.connect(sfxBus); o.start(t); o.stop(t + .8);
 };
+/* --------- sons do unicórnio de estrelas: o arpejo das estrelas chegando, o chifre com o relincho, os cascos e o estouro --------- */
+// ts = instante na música (os sons caem em cima do tempo); at = instante no áudio refeito do vídeo
+SFX.star = function (kind, ts, at) {
+  if (state.exporting && at === undefined) { RP.exp.sfx.push(['star', kind, ts]); return; }
+  if (!AC || RP.seek) return;
+  if (SFX.starLog && at === undefined) SFX.starLog.push([kind, ts]);   // só para os testes
+  const t = at !== undefined ? at : state.screen === 'play' ? clamp(songT0 + ts, AC.currentTime, AC.currentTime + .3) : AC.currentTime;
+  if (kind === 'in') {   // uma nota por semicolcheia: sobe por lá maior (o acorde do pouso) e, na virada do compasso, por ré maior
+    [69, 73, 76, 81, 85, 88, 93, 74, 78, 81, 86, 90, 93, 98, 102].forEach((n, k) => { const tk = t + (k + 1) * S16; I.bell(tk, n, .42 + .02 * k, .45, sfxBus); noise(tk, .03, sfxBus, .035, 'highpass', 7000, .7); });
+  } else if (kind === 'horn') {   // a última estrela: acorde de sinos, brilho e o relincho
+    [86, 90, 93, 98, 105].forEach((n, k) => I.bell(t + k * .012, n, .6, 1.3, sfxBus)); noise(t, .9, sfxBus, .07, 'highpass', 6000, .5, .01);
+    const t0 = t + .14, o = AC.createOscillator(), o2 = AC.createOscillator(), g2 = AC.createGain(), f = AC.createBiquadFilter(), g = AC.createGain(), tr = AC.createGain(), lfo = AC.createOscillator(), ld = AC.createGain(), la = AC.createGain();
+    // relincho: agudo que sobe num instante e desce tremendo cada vez mais
+    o.type = 'sawtooth'; o2.type = 'triangle'; g2.gain.value = .5;
+    for (const [os, mul] of [[o, 1], [o2, .5]]) { os.frequency.setValueAtTime(1000 * mul, t0); os.frequency.linearRampToValueAtTime(1720 * mul, t0 + .1); os.frequency.exponentialRampToValueAtTime(1300 * mul, t0 + .42); os.frequency.exponentialRampToValueAtTime(640 * mul, t0 + 1.05); }
+    lfo.frequency.setValueAtTime(11, t0); lfo.frequency.linearRampToValueAtTime(15, t0 + 1); ld.gain.setValueAtTime(15, t0); ld.gain.linearRampToValueAtTime(110, t0 + .9); lfo.connect(ld); ld.connect(o.frequency); ld.connect(o2.frequency);
+    la.gain.setValueAtTime(.05, t0); la.gain.linearRampToValueAtTime(.4, t0 + .9); lfo.connect(la); la.connect(tr.gain); tr.gain.value = .6;
+    f.type = 'bandpass'; f.frequency.setValueAtTime(2100, t0); f.frequency.exponentialRampToValueAtTime(1300, t0 + 1); f.Q.value = 1.1;
+    g.gain.setValueAtTime(.0001, t0); g.gain.linearRampToValueAtTime(.24, t0 + .05); g.gain.setValueAtTime(.24, t0 + .7); g.gain.exponentialRampToValueAtTime(.0001, t0 + 1.15);
+    o.connect(f); o2.connect(g2); g2.connect(f); f.connect(tr); tr.connect(g); g.connect(sfxBus);
+    for (const os of [o, o2, lfo]) { os.start(t0); os.stop(t0 + 1.2); }
+  } else if (kind === 'hoof') {   // galope: a batida forte em cima do tempo e as duas leves que puxam a seguinte
+    [[0, 1], [BEAT * .5, .5], [BEAT * .75, .62]].forEach(([d, v], k) => {
+      const tk = t + d; noise(tk, .04, sfxBus, .42 * v, 'bandpass', k ? 1500 : 1050, 2.2, .001); osc('sine', k ? 230 : 170, tk, .06, sfxBus, .3 * v, .002);
+    });
+    I.bell(t, 98, .22, .3, sfxBus);
+  } else {   // o Big Bang: estouro grave, chiado brilhante, acorde de ré e uma chuva de sinos descendo
+    noise(t, 1.5, sfxBus, .2, 'highpass', 3500, .5, .01); noise(t, .5, sfxBus, .2, 'lowpass', 500, .6, .005);
+    const o = AC.createOscillator(), g = AC.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(95, t); o.frequency.exponentialRampToValueAtTime(34, t + .55); env(g, t, .005, .4, .7); o.connect(g); g.connect(sfxBus); o.start(t); o.stop(t + .8);
+    for (const n of [74, 78, 81, 86, 93]) I.bell(t, n, .42, 1.8, sfxBus);
+    [105, 102, 98, 97, 93, 102, 98, 93, 90, 97, 93, 90, 86, 90, 86, 81].forEach((n, k) => I.bell(t + .06 + k * .075, n, .34, .5, sfxBus));
+  }
+};
 function applyVolumes() {
   if (!AC) return;
   try { musicBus.gain.setTargetAtTime(OPT.music ? .6 : 0, AC.currentTime, .02); sfxBus.gain.setTargetAtTime(OPT.sfx ? .75 : 0, AC.currentTime, .02); } catch (e) {}
@@ -1825,14 +1858,21 @@ function worldIn(o, on = true) {
 }
 const worldShown = o => PHI === 2 ? !!(o.beach && o.beach.group.visible) : PHI ? !!(o.disco && o.disco.group.visible) : o.world.group.visible;
 // cenário das cenas separadas (roda, transformação e abertura do replay) a cada quadro
-function sceneWorldTick(o, now, dt, hype) { if (!worldShown(o)) return; if (PHI === 1) discoUpdate(o.disco, now, dt, hype, 0, null); else if (PHI === 2) beachUpdate(o.beach, now, dt, hype, 0); }
-/* --------- globo de espelhos: na dupla, desce sobre o casal na sequência final a dois do último bloco --------- */
-const BALL = { target: 0, w: 0, at: new THREE.Vector3(0, 11.2, 0) };
+function sceneWorldTick(o, now, dt, hype) { if (!worldShown(o)) return; if (PHI === 1) discoUpdate(o.disco, now, dt, hype, 0, null); else if (PHI === 2) beachUpdate(o.beach, now, dt, hype, false); }
+/* --------- efeito especial da dupla: só quando os dois aterrissam juntos a pose final do bloco 3 --------- */
+// Nada aparece antes do pouso. No pouso, BALL.target vira 1 e BALL.t0 guarda o instante (no relógio da música, sempre num
+// tempo): fase 1, o unicórnio de estrelas; fase 2, o globo de espelhos desce sobre o casal; fase 3, a baleia jubarte.
+const BALL = { target: 0, t0: -1, w: 0, lit: 0, at: new THREE.Vector3(0, 11.2, 0) };
+// segundos desde o pouso (-1 fora do efeito)
+const fxClock = () => BALL.target >= 1 && BALL.t0 >= 0 ? simT - BALL.t0 : -1;
+// o globo cai de uma vez, como numa mola: chega em menos de 1 s, passa um pouco do ponto e assenta; os feixes acendem na chegada
 function ballUpdate(dt) {
-  BALL.w += (BALL.target - BALL.w) * (1 - Math.exp(-dt * (BALL.target > BALL.w ? .8 : 1.5)));
+  const c = fxClock(); let over = 0;
+  if (c >= 0) { const t = Math.max(0, c - .1), r = 1 - Math.exp(-3.08 * t) * (Math.cos(3.14 * t) + .98 * Math.sin(3.14 * t)); BALL.w = clamp(r, 0, 1); over = Math.max(0, r - 1); BALL.lit = sm(.8, 1, r); }
+  else { BALL.w += (BALL.target - BALL.w) * (1 - Math.exp(-dt * (BALL.target > BALL.w ? 2.5 : 1.5))); BALL.lit = BALL.w; }
   if (!WORLD2 || PHI !== 1) return;
   const w = BALL.w, h = WORLD2.ball.home, k = sm(0, .45, w);
-  BALL.at.set(lerp(h.x, PAIR.pos.x, k), lerp(h.y, 4.7, easeIO(w)), lerp(h.z, PAIR.pos.z, k));
+  BALL.at.set(lerp(h.x, PAIR.pos.x, k), lerp(h.y, 4.7, easeIO(w)) - 6.5 * over, lerp(h.z, PAIR.pos.z, k));
 }
 // intensidade das luzes da boate em cada parte da música
 function hypeOf(mi) { const s = sectionOf(mi); return s.k === 'block' ? .7 + .15 * s.b + (s.m >= 6 ? .15 : 0) : s.k === 'intro' ? .35 + .1 * s.i : s.k === 'break' ? .5 : s.k === 'outro' ? .8 - .15 * s.i : .5; }
@@ -2071,10 +2111,10 @@ function buildWhale() {
   g.rotation.order = 'YXZ';   // rumo, inclinação do focinho e rolamento em volta do corpo
   g.visible = false; g.userData.tail = tail; g.userData.body = body;
   g.scale.setScalar(1.1);
-  return { g, body, tail, eyes, t: -1, ct: -1, at: new THREE.Vector3(4, 0, -45), e0: new THREE.Vector3(), view: 0 };
+  return { g, body, tail, eyes, t: -1, ct: -1, at: new THREE.Vector3(4, 0, -45), e0: new THREE.Vector3() };
 }
 /* --------- a cada quadro: ondas, espuma, brilho do sol, banhistas, farol, baleia e borrifo --------- */
-function beachUpdate(B, t, dt, hype, whaleW, whaleGo) {
+function beachUpdate(B, t, dt, hype, whaleGo) {
   if (!B) return;
   // mar ondulando (só o perto da praia mexe de verdade)
   { const P_ = B.sea.geo.attributes.position, y0 = B.sea.y0;
@@ -2087,8 +2127,8 @@ function beachUpdate(B, t, dt, hype, whaleW, whaleGo) {
   for (const m of B.people) { const u = m.userData; if (u.kind === 'cheer') m.position.y = .12 * hype * Math.abs(Math.sin((beat + u.ph) * PI)); else if (u.kind === 'stand') m.rotation.z = .03 * Math.sin(t * 1.3 + u.ph); }
   for (const s of B.swim) s.m.position.y = -.25 + .08 * Math.sin(t * 1.4 + s.ph);
   B.beam.rotation.y = t * .5; setOpacity(B.beam, .09 + .03 * Math.sin(t * 2));
-  // a baleia: borrifos na antecipação e o salto quando a dupla completa o final sincronizado
-  whaleUpdate(B, t, dt, whaleW, whaleGo);
+  // a baleia: só aparece quando a dupla completa o final sincronizado
+  whaleUpdate(B, t, dt, whaleGo);
   // gotas do borrifo
   const S = B.splash;
   for (let i = 0; i < S.n; i++) {
@@ -2111,17 +2151,11 @@ function splashEmit(B, x, y, z, vx, vy, vz, life, size) {
 // a cena da baleia (tempo c desde o fim sincronizado): ela aparece na tona olhando para a câmera e pisca duas vezes,
 // afunda, salta girando de lado com as nadadeiras abertas e cai de costas num splash enorme
 const WH_S = 1.7, WHALE_T = 4.2, WH_END = 8.9;
-function whaleUpdate(B, t, dt, w, go) {
+function whaleUpdate(B, t, dt, go) {
   const W_ = B.whale, g = W_.g;
-  // a câmera do casal se afasta enquanto a baleia se anuncia (esguichos)
-  { const vT = W_.done ? 0 : sm(.6, .95, w); if (dt > 0) W_.view += (vT - W_.view) * (1 - Math.exp(-dt * (vT > W_.view ? 1.4 : 2))); }
-  // antecipação (w entre .4 e .9): esguichos de respiração no mar
-  if (w > .38 && !go && dt > 0) {
-    W_.spT = (W_.spT || 0) - dt;
-    if (W_.spT <= 0) { W_.spT = 1.6 - w; const x = W_.at.x + (Math.random() - .5) * 14, z = W_.at.z + 4 + (Math.random() - .5) * 6; for (let i = 0; i < 26; i++) splashEmit(B, x + rnd(-.3, .3), .2, z + rnd(-.3, .3), rnd(-.6, .6), rnd(5, 8), rnd(-.6, .6), rnd(1, 1.6), rnd(.35, .6)); }
-  }
+  // nada antes do pouso (nem esguichos, nem a câmera se afastando): a cena começa do zero, no olho
   if (go && !W_.done) { W_.done = 1; W_.ct = 0; W_.f0 = W_.f1 = W_.f2 = 0; whaleSpot(B); g.visible = true; SFX.whale && SFX.whale(); }
-  if (!go && w < .2 && W_.done) { W_.done = 0; W_.ct = -1; g.visible = false; }
+  if (!go && W_.done) { W_.done = 0; W_.ct = -1; g.visible = false; }
   if (B.ringT !== undefined && B.ringT < 2.2) { B.ringT += dt; const k = B.ringT / 2.2; B.ring.scale.setScalar(2 + 16 * easeOut(k)); setOpacity(B.ring, .7 * (1 - k)); }
   W_.t = W_.ct;
   if (W_.ct < 0) return;
@@ -2180,8 +2214,361 @@ function whaleCamPose(aspect, eyeDy = .5) {   // eyeDy: quanto mirar acima do ol
   WC.w = 1 - easeIO(seg(c, 7.4, WH_END));
   return WC;
 }
-// quanto a câmera do casal se afasta para mostrar a baleia (0 a 1)
-function whaleView() { return PHI === 2 && WORLD3 ? WORLD3.whale.view : 0; }
+// câmera da cena especial da fase, enquanto ela acontece: a baleia (fase 3) ou o unicórnio de estrelas (fase 1)
+function cineCam(cam, split) { return PHI === 2 ? whaleCamPose(cam.aspect, split ? 1 : .5) : PHI === 0 ? starCamPose(cam, split) : null; }
+
+/* --------- fase 1: o unicórnio de estrelas --------- */
+// Quando a dupla aterrissa a pose final do bloco 3, as estrelas do céu se juntam, no tempo da música, numa constelação
+// em cima do Obelisco: um unicórnio gigante que acende o chifre, empina, sai galopando pelo céu, passa por trás do
+// casal, empina de novo em cima deles e estoura numa chuva de estrelas cadentes sobre a pista (o Big Bang).
+// Tudo sai do relógio da cena (c = segundos desde o pouso): a imagem não guarda estado de um quadro para o outro (só os
+// sons lembram o relógio do quadro anterior), e a busca no replay cai em qualquer instante. Três desenhos: um para as
+// estrelas e a poeira, um para as linhas e um para o brilho de dentro.
+// esqueleto 2D (x para a frente, y para cima): ossos [pai, x, y] com a origem no referencial do pai; o eixo x de cada osso aponta ao longo dele
+const SU_BN = [[-1, 0, 0], [0, .70, .30], [1, 1.0, -.02],                          // 0 corpo, 1 pescoço, 2 cabeça
+  [0, .52, .02], [3, .95, 0], [0, .66, -.02], [5, .95, 0],                          // pernas da frente: de cá (braço 3, canela 4) e de lá (5, 6)
+  [0, -.58, .04], [7, .95, 0], [0, -.44, 0], [9, .95, 0],                           // pernas de trás: de cá (coxa 7, canela 8) e de lá (9, 10)
+  [0, -.94, .27], [11, .46, 0], [12, .46, 0]];                                      // rabo (11, 12, 13)
+// estrelas: [osso, x, y, tamanho, brilho]
+const SU_ST = [
+  [0, .55, .44, 1, 1], [0, -.05, .34, .8, .8], [0, -.60, .45, 1, 1], [0, -.94, .27, .9, .9], [0, -.97, -.04, .8, .8],     // 0 cernelha, 1 dorso, 2 garupa, 3 raiz do rabo, 4 nádega
+  [0, -.50, -.24, .8, .8], [0, .05, -.42, .8, .8], [0, .50, -.45, .8, .8], [0, .90, -.12, 1, 1], [0, .86, .20, .8, .8],   // 5 virilha, 6 barriga, 7 cilha, 8 peito, 9 base do pescoço
+  [0, .52, .02, 1.25, 1], [0, -.58, .04, 1.25, 1],                                                                         // 10 ombro, 11 quadril
+  [1, .50, .20, .8, .8], [1, 1.02, .10, 1, 1], [1, .78, -.20, .8, .8],                                                     // 12 crina, 13 nuca, 14 garganta
+  [2, .20, .20, 1, 1], [2, .80, .10, 1, 1], [2, .78, -.08, .7, .8], [2, .25, -.20, .8, .8], [2, .30, .06, .7, 1], [2, -.12, .40, .8, .9],   // 15 testa, 16 focinho, 17 queixo, 18 mandíbula, 19 olho, 20 orelha
+  [2, .16, .58, .8, 1], [2, .12, .96, 2.4, 1],                                                                             // 21 meio do chifre, 22 ponta do chifre (a mais brilhante)
+  [4, 0, 0, .9, 1], [4, .75, 0, 1.1, 1], [6, 0, 0, .7, .6], [6, .75, 0, .9, .6],                                           // 23 joelho e 24 casco da frente de cá; 25 e 26, de lá
+  [8, 0, 0, .9, 1], [8, .78, 0, 1.1, 1], [10, 0, 0, .7, .6], [10, .78, 0, .9, .6],                                         // 27 jarrete e 28 casco de trás de cá; 29 e 30, de lá
+  [12, 0, 0, .8, .9], [13, 0, 0, .8, .9], [13, .46, 0, 1, 1]];                                                             // 31, 32, 33 rabo
+const SU_N = SU_ST.length, SU_HORN = 22;
+// linhas entre as estrelas e polígonos do brilho de dentro (em leque a partir da primeira estrela); faixas: [de, até, largura no começo, no fim, brilho]
+const SU_LN = [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 7], [7, 8], [8, 9], [0, 12], [12, 13], [9, 14], [13, 20], [20, 15], [15, 16], [16, 17], [17, 18], [18, 14], [15, 21], [21, 22],
+  [10, 23], [23, 24], [7, 25], [25, 26], [11, 27], [27, 28], [5, 29], [29, 30], [3, 31], [31, 32], [32, 33], [10, 0], [10, 8], [11, 2], [11, 4]];
+const SU_POLY = [[10, 0, 1, 11], [10, 11, 5, 6, 7], [11, 1, 2, 3, 4, 5], [10, 7, 8, 9, 0], [0, 12, 13, 14, 9], [13, 15, 16, 17, 18, 14], [13, 20, 15]];
+const SU_BAND = [[10, 23, .16, .09, 1], [23, 24, .08, .06, 1], [7, 25, .13, .08, .55], [25, 26, .07, .05, .55], [11, 27, .2, .1, 1], [27, 28, .09, .06, 1], [5, 29, .15, .09, .55], [29, 30, .08, .05, .55],
+  [15, 22, .07, 0, 1.6], [3, 31, .12, .1, 1], [31, 32, .1, .07, 1], [32, 33, .07, .02, 1]];
+// pose: corpo (posição e inclinação), pescoço e cabeça (em relação ao pai), pernas (balanço para a frente do braço/coxa e da canela, a partir do "para baixo" do corpo) e rabo
+const suPoseNew = () => ({ x: 0, y: 0, pitch: 0, neck: 1, head: -1.72, leg: [0, 0, 0, 0, 0, 0, 0, 0], tail: [3.6, 4.15, 4.5] });
+const SU_BX = new Float32Array(SU_BN.length), SU_BY = new Float32Array(SU_BN.length), SU_BA = new Float32Array(SU_BN.length);
+const SU_X = new Float32Array(SU_N), SU_Y = new Float32Array(SU_N);
+function suRig(p) {
+  const A = SU_BA;
+  A[0] = p.pitch; A[1] = p.pitch + p.neck; A[2] = A[1] + p.head;
+  for (let k = 0; k < 4; k++) { A[3 + k * 2] = p.pitch - HP + p.leg[k * 2]; A[4 + k * 2] = p.pitch - HP + p.leg[k * 2 + 1]; }
+  A[11] = p.pitch + p.tail[0]; A[12] = p.pitch + p.tail[1]; A[13] = p.pitch + p.tail[2];
+  SU_BX[0] = p.x; SU_BY[0] = p.y;
+  for (let i = 1; i < SU_BN.length; i++) { const b = SU_BN[i], q = b[0], c = Math.cos(A[q]), s = Math.sin(A[q]); SU_BX[i] = SU_BX[q] + b[1] * c - b[2] * s; SU_BY[i] = SU_BY[q] + b[1] * s + b[2] * c; }
+  for (let i = 0; i < SU_N; i++) { const st = SU_ST[i], q = st[0], c = Math.cos(A[q]), s = Math.sin(A[q]); SU_X[i] = SU_BX[q] + st[1] * c - st[2] * s; SU_Y[i] = SU_BY[q] + st[1] * s + st[2] * c; }
+}
+// curva cíclica por chaves [fase, valor], suave entre chaves vizinhas
+function suKey(K, f, j) {
+  f -= Math.floor(f); const n = K.length; if (f < K[0][0]) f += 1;
+  for (let i = 0; i < n; i++) {
+    const a = K[i], b = K[(i + 1) % n], f1 = b[0] + (i === n - 1 ? 1 : 0);
+    if (f <= f1) { const t = (f - a[0]) / (f1 - a[0]); return a[j] + (b[j] - a[j]) * (.5 - .5 * Math.cos(PI * t)); }
+  }
+  return K[0][j];
+}
+// galope, uma passada por tempo da música: na fase 0 o casco da frente de cá bate no chão; as pernas de trás batem
+// meio tempo antes, a outra da frente um quarto antes, e depois vem o voo com as quatro recolhidas
+// chaves de cada perna a partir da batida dela: [fase, braço/coxa, canela]
+const SU_GF = [[0, .6, .5], [.24, -.6, -.65], [.38, -.55, -1.25], [.6, .45, -1.05], [.85, 1.0, .35]];
+const SU_GH = [[0, .7, .5], [.24, -.6, -.5], [.38, -.95, -1.15], [.6, 0, -1.0], [.85, .75, .05]];
+const SU_OFF = [0, .25, .52, .44];   // quanto antes da fase 0 cada perna bate: frente de cá, frente de lá, trás de cá, trás de lá
+function suGallop(p, f) {
+  for (let k = 0; k < 4; k++) { const K = k < 2 ? SU_GF : SU_GH; p.leg[k * 2] = suKey(K, f + SU_OFF[k], 1); p.leg[k * 2 + 1] = suKey(K, f + SU_OFF[k], 2); }
+  const w = TAU * f;
+  p.pitch = .09 * Math.sin(w + 2.2); p.x = 0; p.y = .13 * Math.sin(w + 1.1);   // o corpo balança: focinho para baixo quando as da frente batem
+  p.neck = .78 - .16 * Math.sin(w + 1.6); p.head = -1.5 + .14 * Math.sin(w + .9);
+  p.tail[0] = 3.02 + .16 * Math.sin(w + .5); p.tail[1] = 3.1 + .3 * Math.sin(w - .7); p.tail[2] = 3.2 + .45 * Math.sin(w - 1.9);
+}
+// parado e altivo (enquanto as estrelas chegam), respirando devagar
+function suStand(p, t) {
+  const b = Math.sin(t * 2.2);
+  p.pitch = .02 * b; p.x = 0; p.y = .02 * b; p.neck = 1.02 + .03 * b; p.head = -1.72 - .04 * b;
+  p.leg[0] = .05; p.leg[1] = .05; p.leg[2] = -.1; p.leg[3] = -.08; p.leg[4] = -.18; p.leg[5] = .12; p.leg[6] = .02; p.leg[7] = .3;
+  p.tail[0] = 3.6 + .08 * Math.sin(t * 2.7); p.tail[1] = 4.15 + .12 * Math.sin(t * 2.7 - 1); p.tail[2] = 4.5 + .16 * Math.sin(t * 2.7 - 2);
+}
+// empinado: k de 0 a 1 (quanto subiu), com as mãos batendo no ar e a cabeça sacudindo a crina
+function suRear(p, k, t) {
+  const th = .8 * k, paw = Math.sin(t * 13);
+  p.pitch = th; p.x = -.3 * k; p.y = .5 * k;
+  p.neck = lerp(1.02, 1.25 - th, k); p.head = lerp(-1.72, -1.85 + .16 * Math.sin(t * 10), k);
+  p.leg[0] = lerp(.05, 1.75 - th + .22 * paw, k); p.leg[1] = lerp(.05, .35 - th + .5 * paw, k);
+  p.leg[2] = lerp(-.1, 1.45 - th - .22 * paw, k); p.leg[3] = lerp(-.08, .1 - th - .5 * paw, k);
+  p.leg[4] = lerp(-.18, -th + .32, k); p.leg[5] = lerp(.12, -th - .08, k); p.leg[6] = lerp(.02, -th + .5, k); p.leg[7] = lerp(.3, -th + .1, k);
+  p.tail[0] = 3.6 + .25 * k + .1 * Math.sin(t * 5); p.tail[1] = 4.15 + .2 * k + .15 * Math.sin(t * 5 - 1); p.tail[2] = 4.5 + .1 * k + .2 * Math.sin(t * 5 - 2);
+}
+function suMix(a, b, k) {   // a ← mistura de a com b
+  a.x = lerp(a.x, b.x, k); a.y = lerp(a.y, b.y, k); a.pitch = lerp(a.pitch, b.pitch, k); a.neck = lerp(a.neck, b.neck, k); a.head = lerp(a.head, b.head, k);
+  for (let i = 0; i < 8; i++) a.leg[i] = lerp(a.leg[i], b.leg[i], k); for (let i = 0; i < 3; i++) a.tail[i] = lerp(a.tail[i], b.tail[i], k);
+}
+// roteiro (segundos desde o pouso, que cai num tempo da música; o galope bate nos tempos seguintes)
+const SU_IN = 2, SU_GO = 3, SU_FLY = 4.3, SU_UP = 6.3, SU_BANG = 7, SU_BACK = 7.5, SU_END = 8.6;
+const SU_S = 2.6, SU_HU = 3.5, SU_TN = Math.tan(18 * PI / 180);   // metros por unidade do esqueleto, altura dele em unidades e meia abertura da câmera da cena (36°)
+const SU_G0 = new THREE.Vector3(OB.x - .4, 19.5, OB.z + 5);      // onde a constelação se forma: os cascos logo acima da ponta do Obelisco
+const SU_KT = [SU_GO, 4.2, 5.3, 6.1, 6.8];                        // instantes dos pontos do caminho
+// enquadramentos (frações da imagem; v para baixo): constelação se formando [u, v, altura], aberta [u, v, altura], casal na
+// composição final [u, v, distância, giro da câmera em volta dele] e os 4 pontos do caminho [u a partir do casal, v, altura]
+const SU_M = [
+  [.5, .53, .36, .5, .46, .25, .5, .84, 16, -.09, -.10, .27, .19, .02, .47, .33, .08, .39, .35, .02, .35, .35],     // imagem única em pé
+  [.66, .6, .54, .6, .56, .38, .58, .80, 13, -.31, -.12, .28, .30, .00, .46, .50, .14, .44, .5, .08, .46, .46],    // imagem única deitada (a constelação se forma ao lado dos letreiros do meio)
+  [.5, .585, .34, .5, .56, .26, .5, .62, 15, -.15, -.16, .2, .2, .0, .36, .38, .14, .32, .42, .05, .36, .4]];    // metade da tela dividida (mira a 30% do alto)
+const SU_MU = [0, 3, 6], SU_MV = [1, 4, 7, 11, 14, 17, 20];
+const SF = { a: 1, ppx: .5, ppy: .5, m: new Float32Array(22), dA: 40, dir: new THREE.Vector3(), C: new THREE.Vector3(), f: new THREE.Vector3(), r: new THREE.Vector3(), u: new THREE.Vector3(),
+  K: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] };
+const _su1 = new THREE.Vector3(), _su2 = new THREE.Vector3(), _su3 = new THREE.Vector3(), _su4 = new THREE.Vector3(), _suF = new THREE.Vector3(), SU_Y3 = new THREE.Vector3(0, 1, 0);
+// para onde a câmera em C precisa olhar para o ponto X aparecer em (u0, v0) da imagem
+function suLook(C, X, u0, v0, F, out) {
+  const e = _su1.copy(X).sub(C).normalize(), r = _su2.set(-e.z, 0, e.x).normalize(), u = _su3.crossVectors(r, e);
+  return out.copy(e).addScaledVector(r, (F.ppx - u0) * 2 * SU_TN * F.a).addScaledVector(u, (v0 - F.ppy) * 2 * SU_TN).normalize();
+}
+// enquadramentos da cena para uma câmera (formato da imagem e ponto de mira dela): a câmera final atrás do casal e o caminho do galope
+function suFrame(cam, split) {
+  const F = SF, v = cam.view, a = cam.aspect, m = F.m; F.a = a;
+  F.ppx = v && v.enabled ? .5 - v.offsetX / v.fullWidth : .5; F.ppy = v && v.enabled ? .5 - v.offsetY / v.fullHeight : .5;
+  const k = clamp((a - .56) / .9, 0, 1);
+  for (let i = 0; i < 22; i++) m[i] = split ? SU_M[2][i] : lerp(SU_M[0][i], SU_M[1][i], k);
+  if (split) { const du = F.ppx - .5, dv = F.ppy - .3; for (let i = 0; i < 3; i++) m[SU_MU[i]] += du; for (let i = 0; i < 7; i++) m[SU_MV[i]] += dv; }
+  // de frente para a constelação: a câmera fica na linha entre ela e a pista, à distância em que ela ocupa a altura pedida (sem passar da largura)
+  const P = PAIR.pos;
+  F.dir.set(SU_G0.x - P.x * .4, SU_G0.y - 2.2, SU_G0.z - 13).normalize();
+  F.dA = Math.max(SU_HU * SU_S / (m[2] * 2 * SU_TN), 3.9 * SU_S / (.86 * 2 * SU_TN * a));
+  // composição final: atrás do casal, um pouco para a esquerda de quem olha para o Obelisco (que aparece à esquerda dele), câmera baixa mirando o céu
+  let bx = P.x - SU_G0.x, bz = P.z - SU_G0.z; const bl = Math.hypot(bx, bz) || 1; bx /= bl; bz /= bl;
+  const cs = Math.cos(m[9]), sn = Math.sin(m[9]), D = m[8];
+  F.C.set(P.x + (bx * cs + bz * sn) * D, 1.1, P.z + (bz * cs - bx * sn) * D);
+  suLook(F.C, _su4.set(P.x, .9, P.z), m[6], m[7], F, F.f); F.r.set(-F.f.z, 0, F.f.x).normalize(); F.u.crossVectors(F.r, F.f);
+  // caminho: sai de cima do Obelisco, vem crescendo, passa por trás do casal e sobe até em cima deles
+  F.K[0].copy(SU_G0);
+  for (let i = 0; i < 4; i++) {
+    const h = Math.min(m[12 + i * 3], .62 * a), z = SU_HU * SU_S / (h * 2 * SU_TN), tx = (m[6] + m[10 + i * 3] - F.ppx) * 2 * SU_TN * a, ty = (F.ppy - m[11 + i * 3]) * 2 * SU_TN;
+    F.K[i + 1].copy(F.C).addScaledVector(F.f, z).addScaledVector(F.r, tx * z).addScaledVector(F.u, ty * z);
+  }
+  return F;
+}
+// onde o unicórnio está no instante c (curva suave pelos pontos do caminho; larga devagar)
+function suPath(c, F, out) {
+  const K = F.K, T = SU_KT;
+  if (c <= T[0]) return out.copy(K[0]);
+  if (c >= T[4]) return out.copy(K[4]);
+  let i = 0; while (i < 3 && c > T[i + 1]) i++;
+  let s = (c - T[i]) / (T[i + 1] - T[i]); if (i === 0) s = Math.pow(s, 1.5);
+  const p0 = K[Math.max(0, i - 1)], p1 = K[i], p2 = K[i + 1], p3 = K[Math.min(4, i + 2)], s2 = s * s, s3 = s2 * s;
+  const a = -.5 * s3 + s2 - .5 * s, b = 1.5 * s3 - 2.5 * s2 + 1, d = -1.5 * s3 + 2 * s2 + .5 * s, e = .5 * s3 - .5 * s2;
+  return out.set(a * p0.x + b * p1.x + d * p2.x + e * p3.x, a * p0.y + b * p1.y + d * p2.y + e * p3.y, a * p0.z + b * p1.z + d * p2.z + e * p3.z);
+}
+// a pose no instante c: parado, empina com o chifre aceso, galopa (uma passada por tempo) e empina de novo antes de estourar
+const SU_P2 = suPoseNew();
+function suPoseAt(c, p) {
+  if (c < SU_IN) { suStand(p, c); return; }
+  if (c < SU_GO + .25) {
+    suRear(p, easeOut(seg(c, SU_IN, SU_IN + .42)) * (1 - easeIO(seg(c, SU_GO - .38, SU_GO))), c);
+    if (c > SU_GO) { suGallop(SU_P2, (c - SU_GO) / BEAT); suMix(p, SU_P2, sm(SU_GO, SU_GO + .25, c)); }
+    return;
+  }
+  suGallop(p, (c - SU_GO) / BEAT);
+  if (c > SU_UP) { suRear(SU_P2, 1, c); suMix(p, SU_P2, easeIO(seg(c, SU_UP, SU_UP + .45))); }
+}
+// a câmera da cena: corta para o céu em cima do Obelisco, fecha devagar na constelação, abre quando ela empina, voa de
+// costas por cima da arquibancada e do casal até a composição final (o casal embaixo, o galope no céu atrás) e, no fim, volta
+const SC = { pos: new THREE.Vector3(), aim: new THREE.Vector3(), w: 0 }, _scS = new THREE.Vector3(), _scU = new THREE.Vector3();
+// de que lado do casal fica a câmera da composição final (para a câmera do casal já esperar por ali)
+const starAng = () => Math.atan2(PAIR.pos.x - SU_G0.x, PAIR.pos.z - SU_G0.z) - .15;
+function starCamPose(cam, split) {
+  const c = PHI === 0 ? fxClock() : -1; if (c < 0 || c > SU_END) return null;
+  const F = suFrame(cam, split), m = F.m;
+  if (c < SU_GO) {
+    const k = easeIO(seg(c, SU_IN, SU_GO)), d = F.dA * (c < SU_IN ? lerp(1.12, 1, easeOut(c / SU_IN)) : lerp(1, 1.5, k));
+    SC.pos.copy(SU_G0).addScaledVector(F.dir, -d);
+    suLook(SC.pos, SU_G0, lerp(m[0], m[3], k), lerp(m[1], m[4], k), F, _suF); SC.aim.copy(SC.pos).addScaledVector(_suF, d);
+  } else if (c < SU_FLY) {
+    const k = easeIO(seg(c, SU_GO, SU_FLY)), q = 1 - k, S = _scS.copy(SU_G0).addScaledVector(F.dir, -F.dA * 1.5), C = F.C, Qx = lerp(S.x, C.x, .5), Qy = Math.max(S.y, 9), Qz = PAIR.pos.z + 2;
+    SC.pos.set(q * q * S.x + 2 * k * q * Qx + k * k * C.x, q * q * S.y + 2 * k * q * Qy + k * k * C.y, q * q * S.z + 2 * k * q * Qz + k * k * C.z);
+    suPath(c, F, _scU); suLook(SC.pos, _scU, m[3], m[4], F, _suF); _suF.lerp(F.f, sm(.1, .85, k)).normalize(); SC.aim.copy(SC.pos).addScaledVector(_suF, 40);
+  } else { SC.pos.copy(F.C); SC.aim.copy(F.C).addScaledVector(F.f, 40); }
+  SC.w = 1 - easeIO(seg(c, SU_BACK, SU_END));
+  return SC;
+}
+/* --------- a constelação: montada na primeira vez que uma dupla se encontra na fase 1 --------- */
+const SU_VS = `uniform vec2 uRes; attribute vec4 col; varying vec4 vC;
+void main(){ vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0); if (p.w > 0.0) { vec2 s = p.xy / p.w; s = floor(s * uRes + 0.5) / uRes; p.xy = s * p.w; } gl_Position = p; vC = col; }`;
+// brilho de dentro: cintila ponto a ponto (uShim), como poeira de estrela
+const SU_FS = `uniform float uTime; uniform float uShim; varying vec4 vC;
+void main(){ float a = vC.a; if (uShim > 0.5) { float n = fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.9898, 78.233)) + floor(uTime * 9.0) * 1.37) * 43758.5453); a *= 0.55 + 1.5 * step(0.8, n); } gl_FragColor = vec4(vC.rgb * a, 1.0); }`;
+const SU_NP = 700, SU_NL = 180, SU_NF = 60;   // pontos, linhas e triângulos (no máximo)
+const SU_RAIN = 100, SU_TRAIL = 150;
+let SUNI = null;
+function starUni() { return SUNI || (SUNI = buildStarUni()); }
+function buildStarUni() {
+  const g = new THREE.Group(), R = mulberry(88), Z = { g, pose: suPoseNew(), pos: new THREE.Vector3(), R: new THREE.Vector3(1, 0, 0), U: new THREE.Vector3(0, 1, 0), warm: 3, cPrev: -9 };
+  const P = Z.P = makePoints(SU_NP); P.pts.renderOrder = 7; g.add(P.pts);
+  const mk = (n, shim) => {
+    const geo = new THREE.BufferGeometry(), pos = new Float32Array(n * 3), col = new Float32Array(n * 4);
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('col', new THREE.BufferAttribute(col, 4));
+    const mat = new THREE.ShaderMaterial({ uniforms: { uRes: U.uRes, uTime: U.uTime, uShim: { value: shim } }, vertexShader: SU_VS, fragmentShader: SU_FS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: DS });
+    return { geo, pos, col, mat };
+  };
+  const L = Z.L = mk(SU_NL * 2, 0); L.obj = new THREE.LineSegments(L.geo, L.mat); L.obj.frustumCulled = false; L.obj.renderOrder = 6; g.add(L.obj);
+  const Fl = Z.F = mk(SU_NF * 3, 1); Fl.obj = new THREE.Mesh(Fl.geo, Fl.mat); Fl.obj.frustumCulled = false; Fl.obj.renderOrder = 5; g.add(Fl.obj);
+  // a cor de cada estrela: do rosa do rabo ao azul da cabeça, o chifre dourado
+  Z.col = new Float32Array(SU_N * 3);
+  suStand(Z.pose, 0); suRig(Z.pose);
+  for (let i = 0; i < SU_N; i++) { _c.setHSL(lerp(.93, .56, clamp((SU_X[i] + 1.9) / 3.9, 0, 1)), .85, .8); if (i === SU_HORN || i === 21) _c.setRGB(1, .9, .55); Z.col[i * 3] = _c.r; Z.col[i * 3 + 1] = _c.g; Z.col[i * 3 + 2] = _c.b; }
+  // ordem de chegada: do rabo e dos cascos até a cabeça, de semicolcheia em semicolcheia; a ponta do chifre fecha, em cima do tempo
+  const ord = [...Array(SU_N).keys()].filter(i => i !== SU_HORN).sort((a, b) => (SU_X[a] + .3 * SU_Y[a]) - (SU_X[b] + .3 * SU_Y[b]));
+  Z.at = new Float32Array(SU_N); ord.forEach((i, r) => { Z.at[i] = (1 + Math.floor(r * 14.99 / (SU_N - 2))) * S16; }); Z.at[SU_HORN] = SU_IN;
+  // cada uma sai de uma estrela do céu (do lado do Obelisco), que some de lá enquanto a cena dura
+  const sky = []; for (let j = 0; j < STARS.n; j++) if (STARS.pos[j * 3 + 2] < 30 && STARS.pos[j * 3 + 1] > 14) sky.push(j);
+  for (let i = sky.length - 1; i > 0; i--) { const k = Math.floor(R() * (i + 1)), t = sky[i]; sky[i] = sky[k]; sky[k] = t; }
+  Z.home = new Int16Array(SU_N); for (let i = 0; i < SU_N; i++) Z.home[i] = sky[i % sky.length];
+  // sorteios fixos da poeira e das estrelas cadentes
+  Z.rnd = new Float32Array(1024); for (let i = 0; i < 1024; i++) Z.rnd[i] = R();
+  // o casco da frente no instante em que bate (a pose do galope na fase 0 é sempre a mesma)
+  suGallop(Z.pose, 0); suRig(Z.pose); Z.hx = SU_X[24]; Z.hy = SU_Y[24];
+  Z.bang = new Float32Array(SU_N * 2);   // as estrelas no instante do estouro, no plano
+  g.visible = true; P.geo.setDrawRange(0, 0); L.geo.setDrawRange(0, 0); Fl.geo.setDrawRange(0, 0);
+  WORLD1.add(g);
+  return Z;
+}
+// contadores e atalhos do quadro (para não criar nada a cada quadro)
+let suNp = 0, suNl = 0, suNf = 0;
+function suPt(x, y, z, r, g, b, size, alpha) { const P = SUNI.P, i = suNp; if (i >= SU_NP) return; suNp++; P.pos[i * 3] = x; P.pos[i * 3 + 1] = y; P.pos[i * 3 + 2] = z; P.col[i * 3] = r; P.col[i * 3 + 1] = g; P.col[i * 3 + 2] = b; P.size[i] = size; P.alpha[i] = alpha; }
+// ponto do plano da constelação (unidades do esqueleto) → mundo, em _su1
+function suW(lx, ly) { const Z = SUNI; return _su1.copy(Z.pos).addScaledVector(Z.R, lx * SU_S).addScaledVector(Z.U, ly * SU_S); }
+function suPtL(lx, ly, r, g, b, size, alpha) { const p = suW(lx, ly); suPt(p.x, p.y, p.z, r, g, b, size, alpha); }
+function suVert(B, i, lx, ly, r, g, b, a) { const Z = SUNI, S = SU_S, o = i * 3, q = i * 4; B.pos[o] = Z.pos.x + (Z.R.x * lx + Z.U.x * ly) * S; B.pos[o + 1] = Z.pos.y + (Z.R.y * lx + Z.U.y * ly) * S; B.pos[o + 2] = Z.pos.z + (Z.R.z * lx + Z.U.z * ly) * S; B.col[q] = r; B.col[q + 1] = g; B.col[q + 2] = b; B.col[q + 3] = a; }
+function suLine(x0, y0, x1, y1, r, g, b, a0, a1) { if (suNl >= SU_NL) return; const L = SUNI.L, i = suNl++ * 2; suVert(L, i, x0, y0, r, g, b, a0); suVert(L, i + 1, x1, y1, r, g, b, a1); }
+function suLineW(x0, y0, z0, x1, y1, z1, r, g, b, a0, a1) { if (suNl >= SU_NL) return; const L = SUNI.L, v = suNl++ * 2, o = v * 3, q = v * 4; L.pos[o] = x0; L.pos[o + 1] = y0; L.pos[o + 2] = z0; L.pos[o + 3] = x1; L.pos[o + 4] = y1; L.pos[o + 5] = z1; L.col[q] = L.col[q + 4] = r; L.col[q + 1] = L.col[q + 5] = g; L.col[q + 2] = L.col[q + 6] = b; L.col[q + 3] = a0; L.col[q + 7] = a1; }
+function suTri(x0, y0, x1, y1, x2, y2, c0, c1, c2, a) { if (suNf >= SU_NF) return; const F = SUNI.F, C = SUNI.col, i = suNf++ * 3; suVert(F, i, x0, y0, C[c0 * 3], C[c0 * 3 + 1], C[c0 * 3 + 2], a); suVert(F, i + 1, x1, y1, C[c1 * 3], C[c1 * 3 + 1], C[c1 * 3 + 2], a); suVert(F, i + 2, x2, y2, C[c2 * 3], C[c2 * 3 + 1], C[c2 * 3 + 2], a); }
+const SU_PAL = [[1, .62, .82], [1, .88, .6], [.78, .66, 1], [1, 1, 1], [.62, 1, .86], [.62, .78, 1]];   // rosa, dourado, lilás, branco, menta e azul, em tons pastel
+// um quadro da cena: chamado depois das câmeras, logo antes de desenhar
+function starUniTick() {
+  const c = PHI === 0 ? fxClock() : -1;
+  if (c >= 0 && !SUNI) starUni();
+  const Z = SUNI; if (!Z) return;
+  if (c < 0 || c > SU_END) {   // fora da cena: escondida (nos primeiros quadros fica à mostra, vazia, só para os programas compilarem)
+    if (Z.warm > 0) Z.warm--; else Z.g.visible = false;
+    Z.cPrev = -9; return;
+  }
+  const P = Z.P, L = Z.L, Fl = Z.F, cam = PANO.on ? PANO.cam : ACTIVE[0].cam, F = suFrame(cam, !PANO.on), rn = Z.rnd, soft = REDUCED ? .4 : 1, S = SU_S;
+  Z.g.visible = true; Z.warm = 0; suNp = suNl = suNf = 0;
+  const bang = c >= SU_BANG, cb = Math.min(c, SU_BANG);
+  // onde ela está, a pose (inclinada pela subida ou descida do caminho) e o plano, de frente para a câmera
+  suPath(cb, F, Z.pos); suPath(cb + .12, F, _su4); _su4.sub(Z.pos);
+  _su2.copy(cam.position).sub(Z.pos).normalize(); Z.R.crossVectors(SU_Y3, _su2).normalize(); Z.U.crossVectors(_su2, Z.R);
+  suPoseAt(cb, Z.pose); Z.pose.pitch += clamp(.7 * Math.atan2(_su4.dot(Z.U), Math.abs(_su4.dot(Z.R)) + .6), -.3, .3) * (1 - sm(SU_UP, SU_UP + .4, cb));
+  suRig(Z.pose);
+  const pk = Math.pow(clamp(520 / (PANO.on ? PANO.RH : ACTIVE[0].RH), 1, 2.6), .9);   // imagem baixa: estrelas um pouco maiores, para não virarem pontinhos
+  // energia: o clarão do chifre quando a última estrela chega e a carga antes do estouro
+  const hornK = c >= SU_IN ? Math.exp(-(c - SU_IN) / .3) : 0, charge = sm(SU_UP, SU_BANG, c), E = 1 + soft * (1.3 * hornK + 1.4 * charge * charge);
+  const maneK = sm(SU_IN - .15, SU_IN + .15, c), gal = sm(SU_GO, SU_GO + .5, c) * (1 - sm(SU_UP, SU_UP + .4, c));
+  if (!bang) {
+    // estrelas: cada uma vem riscando o céu da casa dela até o lugar na constelação e "clica" ao chegar
+    for (let i = 0; i < SU_N; i++) {
+      const st = SU_ST[i], at = Z.at[i], tau = (c - at + .55) / .55, o = i * 3, cr = Z.col[o], cg = Z.col[o + 1], cb2 = Z.col[o + 2], tw = suW(SU_X[i], SU_Y[i]), tx = tw.x, ty = tw.y, tz = tw.z;
+      const sz = .115 * st[3] * S * pk;
+      if (tau < 0) continue;
+      if (tau < 1) {
+        const h = Z.home[i] * 3, hx = STARS.pos[h], hy = STARS.pos[h + 1], hz = STARS.pos[h + 2];
+        const e = Math.pow(tau, 1.8), e1 = Math.pow(Math.max(0, tau - .2), 1.8), al = Math.min(1, tau * 5);   // a estrela e o risco atrás dela
+        suPt(lerp(hx, tx, e), lerp(hy, ty, e), lerp(hz, tz, e), 1, 1, 1, sz * 1.4 * (1 + 2.5 * (1 - e)), al);
+        suLineW(lerp(hx, tx, e), lerp(hy, ty, e), lerp(hz, tz, e), lerp(hx, tx, e1), lerp(hy, ty, e1), lerp(hz, tz, e1), cr, cg, cb2, al, 0);
+      } else {
+        const click = Math.max(0, 1 - (c - at) / .2), tw2 = .82 + .18 * Math.sin(c * 7 + i * 2.4);
+        let s2 = sz * (1 + 1.5 * click * soft);
+        if (i === SU_HORN) s2 = sz * (1 + .12 * Math.sin(c * 17) + soft * (1.9 * hornK + 1.2 * charge));
+        suPt(tx, ty, tz, lerp(cr, 1, .55 + .45 * click), lerp(cg, 1, .55 + .45 * click), lerp(cb2, 1, .55 + .45 * click), s2, Math.min(1, st[4] * tw2 + click));
+      }
+    }
+    // linhas: cada uma se desenha da estrela que chegou antes até a que chegou depois
+    for (let i = 0; i < SU_LN.length; i++) {
+      let a = SU_LN[i][0], b = SU_LN[i][1]; if (Z.at[a] > Z.at[b]) { const t = a; a = b; b = t; }
+      const k = seg(c, Z.at[b], Z.at[b] + .16); if (k <= 0) continue;
+      const far = (a >= 25 && a <= 26) || (b >= 25 && b <= 26) || (a >= 29 && a <= 30) || (b >= 29 && b <= 30) ? .55 : 1, al = Math.min(1, .78 * far * E);
+      suLine(SU_X[a], SU_Y[a], lerp(SU_X[a], SU_X[b], k), lerp(SU_Y[a], SU_Y[b], k), .72, .8, 1, al, al);
+    }
+    // raios do chifre no clarão e na carga
+    { const rk = Math.max(hornK, charge) * soft; if (rk > .03) { const hx = SU_X[SU_HORN], hy = SU_Y[SU_HORN]; for (let j = 0; j < 8; j++) { const an = j * PI / 4 + c * 1.5, len = (j % 2 ? .45 : .8) * rk * (1 + .2 * Math.sin(c * 31 + j)); suLine(hx, hy, hx + Math.cos(an) * len, hy + Math.sin(an) * len, 1, .93, .7, rk, 0); } } }
+    // brilho de dentro: corpo, pescoço e cabeça em leque; pernas, chifre e rabo em faixas
+    { const fa = sm(SU_IN - .35, SU_IN + .05, c) * .17 * Math.min(E, 2.4);
+      if (fa > .002) {
+        for (let q = 0; q < SU_POLY.length; q++) { const pl = SU_POLY[q]; for (let j = 1; j < pl.length - 1; j++) suTri(SU_X[pl[0]], SU_Y[pl[0]], SU_X[pl[j]], SU_Y[pl[j]], SU_X[pl[j + 1]], SU_Y[pl[j + 1]], pl[0], pl[j], pl[j + 1], fa); }
+        for (let q = 0; q < SU_BAND.length; q++) {
+          const bd = SU_BAND[q], a = bd[0], b = bd[1], ax = SU_X[a], ay = SU_Y[a], bx = SU_X[b], by = SU_Y[b], dx = bx - ax, dy = by - ay, ln = Math.hypot(dx, dy) || 1, nx = -dy / ln, ny = dx / ln, w0 = bd[2], w1 = bd[3], al = fa * bd[4];
+          suTri(ax + nx * w0, ay + ny * w0, bx + nx * w1, by + ny * w1, bx - nx * w1, by - ny * w1, a, b, b, al);
+          suTri(ax + nx * w0, ay + ny * w0, bx - nx * w1, by - ny * w1, ax - nx * w0, ay - ny * w0, a, b, a, al);
+        }
+      }
+    }
+    // crina e rabo de poeira de estrelas, em arco-íris pastel: escorrem parados e voam para trás no galope
+    if (maneK > .01) {
+      const wild = 1 + 2.2 * Math.max(hornK, sm(SU_IN, SU_IN + .3, c) * (1 - sm(SU_GO - .3, SU_GO, c)), charge);
+      for (let s = 0; s < 9; s++) {   // crina: nove mechas da cernelha à nuca; parada, cai para trás do pescoço; no galope, voa
+        const q = s / 8, ax = q < .5 ? lerp(SU_X[0], SU_X[12], q * 2) : lerp(SU_X[12], SU_X[13], q * 2 - 1), ay = q < .5 ? lerp(SU_Y[0], SU_Y[12], q * 2) : lerp(SU_Y[12], SU_Y[13], q * 2 - 1);
+        for (let j = 1; j <= 6; j++) {
+          const w = .11 * wild * (j / 6) * Math.sin(c * 9 - j * .9 + s * 1.7), C_ = SU_PAL[(s + j) % 6];
+          suPtL(ax - lerp(.1, .19, gal) * j, ay + lerp(.05 * j - .02 * j * j, .03 * j, gal) + w, C_[0], C_[1], C_[2], (.1 - j * .008) * S * pk, maneK * (1 - j * .1));
+        }
+      }
+      for (let s = 0; s < 5; s++) {   // rabo: cinco fios ao longo dos ossos e além da ponta
+        const off = (s - 2) * .07;
+        for (let j = 0; j < 7; j++) {
+          const q = j / 6 * 1.45, e = Math.min(q, 1) * 3, bi = Math.min(2, Math.floor(e)), fr = e - bi, i0 = bi === 0 ? 3 : 30 + bi, i1 = 31 + bi, ex = Math.max(0, q - 1);
+          const tx = SU_X[i1] - SU_X[i0], ty = SU_Y[i1] - SU_Y[i0], tl = Math.hypot(tx, ty) || 1, w = (off + .1 * wild * q * Math.sin(c * 8 - j * .8 + s * 2.1)), C_ = SU_PAL[(s * 2 + j) % 6];
+          suPtL(lerp(SU_X[i0], SU_X[i1], fr) + tx / tl * ex * 1.4 - ty / tl * w, lerp(SU_Y[i0], SU_Y[i1], fr) + ty / tl * ex * 1.4 + tx / tl * w, C_[0], C_[1], C_[2], (.09 - j * .007) * S * pk, maneK * (1 - j * .1));
+        }
+      }
+    }
+  }
+  // rastro de poeira que fica pelo caminho do galope e as faíscas de cada casco que bate (nos tempos da música)
+  if (c > SU_GO && c < SU_BANG + 1.1) {
+    for (let i = 0; i < SU_TRAIL; i++) {
+      const life = 1.1, age = (c + rn[i] * life) % life, t0 = c - age; if (t0 < SU_GO + .05 || t0 > SU_BANG) continue;
+      const p = suPath(t0, F, _su4), k = age / life, ox = (-1.7 + 1.5 * rn[i + 200]) * S, oy = (-.5 + 1.1 * rn[i + 400]) * S - 1.6 * age * age, C_ = SU_PAL[i % 6];
+      suPt(p.x + Z.R.x * ox + Z.U.x * oy, p.y + Z.R.y * ox + Z.U.y * oy, p.z + Z.R.z * ox + Z.U.z * oy, C_[0], C_[1], C_[2], .08 * S * pk * (1 - .6 * k), Math.pow(1 - k, 1.4) * .9 * (.6 + .4 * Math.sin(c * 23 + i)));
+    }
+    const m = Math.floor((c - SU_GO) / BEAT), ts = SU_GO + m * BEAT, age = c - ts;
+    if (ts <= SU_UP && age < .42) {
+      const p = suPath(ts, F, _su4), k = age / .42;
+      for (let j = 0; j < 14; j++) { const an = PI * (j + .5) / 14 * 1.2 - .3 + rn[j + m * 14 + 600], sp = (1.4 + 2 * rn[j + 700]) * easeOut(k) * S * .5, ox = Z.hx * S + Math.cos(an) * sp, oy = Z.hy * S + Math.sin(an) * sp * .7, C_ = SU_PAL[(j + m) % 6]; suPt(p.x + Z.R.x * ox + Z.U.x * oy, p.y + Z.R.y * ox + Z.U.y * oy, p.z + Z.R.z * ox + Z.U.z * oy, C_[0], C_[1], C_[2], .12 * S * pk * (1 - .5 * k), 1 - k); }
+    }
+  }
+  if (!bang) for (let i = 0; i < SU_N; i++) { Z.bang[i * 2] = SU_X[i]; Z.bang[i * 2 + 1] = SU_Y[i]; }
+  else {
+    // o Big Bang: clarão, anel e todas as estrelas viram estrelas cadentes que chovem na pista, em volta do casal
+    const a0 = c - SU_BANG, Pp = PAIR.pos;
+    { const k = a0 / .34; if (k < 1) { const rad = 1.2 + 4 * easeOut(k), al = .85 * (1 - k) * (1 - k) * (REDUCED ? .3 : 1), by = .2; for (let j = 0; j < 12; j++) { const a1 = j * TAU / 12, a2 = (j + 1) * TAU / 12, r1 = rad * (j % 2 ? .62 : 1), r2 = rad * (j % 2 ? 1 : .62); suTri(0, by, Math.cos(a1) * r1, by + Math.sin(a1) * r1, Math.cos(a2) * r2, by + Math.sin(a2) * r2, SU_HORN, 12, 2, al); } } }
+    { const k = a0 / .75; if (k < 1) { const rad = 9 * easeOut(k), al = .9 * (1 - k); for (let j = 0; j < 28; j++) { const a1 = j * TAU / 28, a2 = (j + 1) * TAU / 28; suLine(Math.cos(a1) * rad, .2 + Math.sin(a1) * rad, Math.cos(a2) * rad, .2 + Math.sin(a2) * rad, 1, .95, .85, al, al); } } }
+    for (let i = 0; i < SU_RAIN; i++) {
+      const a = a0 - .1 * rn[i + 300], dur = .8 + .45 * rn[i + 500], C_ = i < SU_N ? SU_PAL[3] : SU_PAL[i % 6]; if (a < 0 || a > dur + .2) continue;
+      const lx = i < SU_N ? Z.bang[i * 2] : -1.4 + 3.2 * rn[i], ly = i < SU_N ? Z.bang[i * 2 + 1] : -1.3 + 2.9 * rn[i + 100], an = Math.atan2(ly - .1, lx) + (rn[i + 800] - .5) * 2.4, sp = (3 + 11 * rn[i + 850]) * S;
+      const O = suW(lx, ly), ox = O.x, oy = O.y, oz = O.z, vx = (Z.R.x * Math.cos(an) + Z.U.x * Math.sin(an)) * sp, vy = (Z.R.y * Math.cos(an) + Z.U.y * Math.sin(an)) * sp, vz = (Z.R.z * Math.cos(an) + Z.U.z * Math.sin(an)) * sp;
+      const gx = clamp(Pp.x + (rn[i + 900] * 2 - 1) * 9, -13, 13), gz = clamp(Pp.z + (rn[i + 950] * 2 - 1) * 6, -7.2, 7.2), bd = (1 - Math.exp(-4 * dur)) / 4;
+      const sz = (i < SU_N ? .11 : .075) * S * pk * clamp(Math.hypot(gx - cam.position.x, gz - cam.position.z) / 30, .3, 1), land = a > dur ? 1 - (a - dur) / .2 : 1;
+      // a cabeça é uma estrela; o risco atrás dela, uma linha que some
+      let hx = 0, hy = 0, hz = 0;
+      for (let j = 0; j < 2; j++) {
+        const aj = Math.min(dur, Math.max(0, a - j * .06)), bk = (1 - Math.exp(-4 * aj)) / 4, f = Math.pow(aj / dur, 2.2), x = ox + vx * bk + (gx - ox - vx * bd) * f, y = oy + vy * bk + (.08 - oy - vy * bd) * f, z = oz + vz * bk + (gz - oz - vz * bd) * f;
+        if (!j) { hx = x; hy = y; hz = z; suPt(x, y, z, C_[0], C_[1], C_[2], sz * (a > dur ? 1.5 : 1.25), land); }
+        else if (a < dur) suLineW(hx, hy, hz, x, y, z, C_[0], C_[1], C_[2], .9, 0);
+      }
+    }
+  }
+  P.geo.setDrawRange(0, suNp); L.geo.setDrawRange(0, suNl * 2); Fl.geo.setDrawRange(0, suNf * 3);
+  P.geo.attributes.position.needsUpdate = P.geo.attributes.pcol.needsUpdate = P.geo.attributes.psize.needsUpdate = P.geo.attributes.palpha.needsUpdate = true;
+  L.geo.attributes.position.needsUpdate = L.geo.attributes.col.needsUpdate = Fl.geo.attributes.position.needsUpdate = Fl.geo.attributes.col.needsUpdate = true;
+  // o céu e a pista: as estrelas que vieram somem de onde estavam (e voltam no fim), as outras e as lâmpadas baixam para a constelação aparecer
+  const dim = sm(0, .5, c) * (1 - sm(SU_BACK, SU_END, c)), flick = bang ? Math.max(0, 1 - (c - SU_BANG) / .5) * soft : 0;
+  for (let j = 0; j < STARS.n; j++) STARS.alpha[j] = Math.min(1, STARS.alpha[j] * (1 - .3 * dim) + flick);
+  for (let i = 0; i < SU_N; i++) if (c > Z.at[i] - .55) STARS.alpha[Z.home[i]] *= sm(SU_BACK + .5 * rn[i + 60], SU_END, c);
+  if (BULBS) for (let j = 0; j < BULBS.n; j++) BULBS.alpha[j] *= 1 - .8 * dim;
+  // sons, cada um quando o relógio da cena passa pelo tempo dele (quem cai no meio da cena por uma busca não ouve os que já passaram)
+  for (let i = 0; i < SU_EV.length; i++) { const te = SU_EV[i][0]; if (Z.cPrev < te - .06 && c >= te - .06 && c < te + .3) SFX.star(SU_EV[i][1], BALL.t0 + te); }
+  Z.cPrev = c;
+}
+// sons da cena: [instante, som]: as estrelas chegando, o chifre com o relincho, um galope por tempo e o estouro
+const SU_EV = [[0, 'in'], [SU_IN, 'horn'], [3, 'hoof'], [3.5, 'hoof'], [4, 'hoof'], [4.5, 'hoof'], [5, 'hoof'], [5.5, 'hoof'], [6, 'hoof'], [SU_BANG, 'bang']];
 
 /* ============================== poses e manobras: clipes feitos à mão ============================== */
 // Cada manobra é um clipe de poses-chave em tempos (batidas). A primeira chave de todo clipe é a pose em que
@@ -3371,10 +3758,11 @@ function pairBegin() {
   }
   PAIR.reach = [reachOf(PL[PAIR.roleA]), reachOf(PL[1 - PAIR.roleA])]; PAIR.hub = Math.max(PAIR.reach[0], PAIR.reach[1]); PAIR.lift = PAIR.reach[0] + .15; PAIR.heli = .55 + PAIR.reach[1];
   PAIR.target = 1; PAIR.landed = -1;
+  if (PHI === 0) starUni();   // a constelação fica pronta (e os programas compilados) antes da hora
 }
 // fim da dupla (separação, erro ou intervalo): quem estava numa figura a dois volta para a versão solo
 function pairEnd() {
-  PAIR.target = 0; PAIR.landed = -1; panoOff(); BALL.target = 0;
+  PAIR.target = 0; PAIR.landed = -1; panoOff(); BALL.target = 0; BALL.t0 = -1;
   for (const pl of PL) {
     const an = pl.anim; if (an.duo === undefined) continue;
     if (an.kind === 'move') setAnim(pl, 'move', { b: an.b, lvl: an.lvl, t0: an.t0 }, state.songT);
@@ -3382,7 +3770,7 @@ function pairEnd() {
     else setAnim(pl, an.kind, { b: an.b, t0: an.t0, landed: an.landed }, state.songT);
   }
 }
-function pairReset() { PAIR.target = 0; PAIR.wt = 0; PAIR.w = 0; PAIR.landed = -1; PAIR.sideA = 1; panoOff(); BALL.target = 0; BALL.w = 0; for (const pl of PL) { pl.base.y = 0; pl.pslot = null; pl.pend = null; } }
+function pairReset() { PAIR.target = 0; PAIR.wt = 0; PAIR.w = 0; PAIR.landed = -1; PAIR.sideA = 1; panoOff(); BALL.target = 0; BALL.t0 = -1; BALL.w = 0; for (const pl of PL) { pl.base.y = 0; pl.pslot = null; pl.pend = null; } }
 // alguém errou: a dupla se desfaz; o nome que o outro esperava aparece na versão solo e a pose dele volta a ser solo
 function pairBreak(pl) {
   const o = partnerOf(pl);
@@ -3412,8 +3800,7 @@ function pairMeasure(mi) {
   const sec = sectionOf(mi), t0 = mi * MEAS;
   if (sec.k !== 'block') { if (sec.i === 0) for (const pl of PL) setAnim(pl, 'linger', { b: PAIR.landed, duo: roleOf(pl) }, state.songT); return; }
   const a = PL[0].ms[mi];
-  if (sameSide() && !PANO.on && (a.kind !== 'move' || a.level >= 5)) panoOn(undefined, true);
-  if (PHI >= 1 && sec.b === 2 && (a.kind !== 'move' || a.level >= 5)) BALL.target = Math.max(BALL.target, a.kind === 'move' ? (a.level >= 6 ? .62 : .42) : a.kind === 'wind' ? .8 : .88);   // lado a lado: a tela vira uma só a partir da primeira estrela
+  if (sameSide() && !PANO.on && (a.kind !== 'move' || a.level >= 5)) panoOn(undefined, true);   // lado a lado: a tela vira uma só a partir da primeira estrela
   if (a.kind === 'move' && a.level >= 5) for (const pl of PL) { const ms = pl.ms[mi], [ty, tl] = SEQ[ms.b][ms.level - 1]; ms.duo = true; setAnim(pl, 'move', { b: ty, lvl: tl, t0, duo: roleOf(pl) }, state.songT); }
   else if (a.kind === 'wind') { for (const pl of PL) { pl.ms[mi].duo = true; clearPoseFx(pl, false); setAnim(pl, 'wind', { b: a.b, t0, duo: roleOf(pl) }, state.songT); } startPoseFx(PL[PAIR.roleA], a.b, true); }
   else if (a.kind === 'hold') { PAIR.poseT = t0; for (const pl of PL) { pl.ms[mi].duo = true; setAnim(pl, 'hold', { b: a.b, t0, duo: roleOf(pl) }, state.songT); } }
@@ -3423,7 +3810,7 @@ function duoDone(pl, mi, b, i, tier) {
   pl.pend = { mi, b, i, tier };
   const o = partnerOf(pl); if (!o.pend || o.pend.mi !== mi) return;
   for (const p of PL) { p.pend = null; p.found.add('d' + b + '.' + i); }
-  if (i === 2) { PAIR.landed = b; if (sameSide() && !PANO.on) panoOn(); if (PHI >= 1 && b === 2) BALL.target = 1; }
+  if (i === 2) { PAIR.landed = b; if (sameSide() && !PANO.on) panoOn(); if (b === 2) { BALL.target = 1; BALL.t0 = Math.round(state.songT / S8) * S8; } }   // o pouso final do bloco 3 dispara o efeito especial da fase
   if (PANO.on) { showNameIn(PANO.names, duoNameOf(b, i), tier, true); if (i === 2) PANO.flash.animate([{ opacity: REDUCED ? .3 : .85 }, { opacity: 0 }], { duration: 700, easing: 'ease-out' }); return; }
   for (const p of PL) showName(p, duoNameOf(b, i), tier, true);
 }
@@ -3546,7 +3933,7 @@ function panoCamera(dt) {
   // ao vivo, o casal fica na faixa do meio (as pistas de cada um ocupam as pontas); no fim, ocupa quase toda a largura
   const cam = PANO.cam, tn = Math.tan(cam.fov * PI / 360), hw = (span / 2 + (tall ? .25 : .3)) / (PANO.live ? .38 : tall ? .95 : .9);
   const hh = air ? Math.max(1.6, (top - low) / 2 + .7) : Math.max(1.6, (top + .25) / 1.4);
-  const d = Math.max(hh / tn, hw / (tn * cam.aspect)) * (1 + 1.1 * whaleView()), H = d * tn, t = (state.replay ? simT : performance.now() / 1000) - PANO.t0, ang0 = PAIR.yaw + .22 + .25 * Math.sin(t * .35) + (state.replay ? RP.angOff : 0), ang = PHI === 2 && BALL.target > 0 ? lerpA(ang0, .15, sm(0, .4, BALL.w)) : ang0;
+  const d = Math.max(hh / tn, hw / (tn * cam.aspect)), H = d * tn, t = (state.replay ? simT : performance.now() / 1000) - PANO.t0, ang0 = PAIR.yaw + .22 + .25 * Math.sin(t * .35) + (state.replay ? RP.angOff : 0), ang = PHI !== 1 && BALL.target > 0 ? lerpA(ang0, PHI === 2 ? .15 : starAng(), sm(0, .4, BALL.w)) : ang0;   // durante a cena da baleia ou do unicórnio de estrelas, vai para o lado da câmera da cena: a volta fica curta
   // no gelo: o gelo um pouco abaixo da borda de baixo e o alto do casal longe do nome, em cima
   const ay = air ? (top + low) / 2 : tall ? Math.max(.64 * H, top - .9 * H) : Math.max(hh - .25, H * .82 - .35);
   _pq.set(_mid.x + Math.sin(ang) * d, ay + .5, _mid.z + Math.cos(ang) * d); keepOutOfStands(_pq);
@@ -3554,7 +3941,7 @@ function panoCamera(dt) {
   _pd.set(_mid.x, ay, _mid.z);
   if (PANO.snap || !(dt > 0)) { PANO.pos.copy(_pq); PANO.aim.copy(_pd); PANO.snap = false; }
   else { const k = 1 - Math.exp(-dt * (air ? 6 : 2)); PANO.pos.lerp(_pq, k); PANO.aim.lerp(_pd, k); }
-  const wc = whaleCamPose(cam.aspect);
+  const wc = cineCam(cam, false);
   if (wc) { cam.position.lerpVectors(PANO.pos, wc.pos, wc.w); _pd.lerpVectors(PANO.aim, wc.aim, wc.w); cam.lookAt(_pd); } else { cam.position.copy(PANO.pos); cam.lookAt(PANO.aim); }
   cam.updateMatrixWorld();
 }
@@ -4220,6 +4607,7 @@ const CAM_ZMIN = -8.9, CAM_XMAX = 19;
 function keepOutOfStands(v) { if (v.z < CAM_ZMIN) v.z = CAM_ZMIN; v.x = clamp(v.x, -CAM_XMAX, CAM_XMAX); return v; }
 function poseCam(pl, b) {
   const B = PAIR.w > .5 ? PAIR : pl.base;
+  if (PHI === 0 && BALL.target > 0 && B === PAIR) { const a = starAng(); return keepOutOfStands(new THREE.Vector3(B.pos.x + Math.sin(a) * 7.5, 1.8, B.pos.z + Math.cos(a) * 7.5)); }   // cena do unicórnio de estrelas: do lado da câmera da cena
   _left.set(Math.cos(B.yaw), 0, -Math.sin(B.yaw));
   // na pose a dois, mais de frente para o casal, para um não esconder o outro
   const duo = B === PAIR, side = duo ? .35 : b === 0 ? .95 : b === 1 ? .6 : .3, front = duo ? 1 : b === 0 ? .35 : b === 1 ? .8 : 1;
@@ -4293,7 +4681,7 @@ function updateCamera(pl, dt) {
     tv.aim.set(B.pos.x, 1.4, B.pos.z); tv.pos.set(B.pos.x + 6, 3, B.pos.z + 6); tv.fov = 50; tv.snap = true;
   }
   cam.position.set(tv.pos.x + sx, tv.pos.y + sy, tv.pos.z);
-  const wc = whaleCamPose(cam.aspect, 1), fv = wc ? lerp(tv.fov, 36, wc.w) : tv.fov;   // na tela dividida o nome da figura fica na altura da mira: o olho vai mais para baixo
+  const wc = cineCam(cam, true), fv = wc ? lerp(tv.fov, 36, wc.w) : tv.fov;   // na tela dividida o nome da figura fica na altura da mira: o olho vai mais para baixo
   if (wc) cam.position.lerpVectors(tv.pos, wc.pos, wc.w);
   if (Math.abs(cam.fov - fv) > .01) { cam.fov = fv; cam.updateProjectionMatrix(); }
   if (wc) { _wcL.lerpVectors(tv.aim, wc.aim, wc.w); cam.lookAt(_wcL); } else cam.lookAt(tv.aim);
@@ -5403,7 +5791,7 @@ function onMeasureStart(pl, mi) {
       else { clearPoseFx(pl, true); if (pl.anim.kind !== 'bail') setAnim(pl, 'skate', {}, state.songT); }
     }
     if (sec.k === 'break' && sec.i === 1) showCard(pl, `${t('block')} ${sec.b + 2}`, t('blocks')[sec.b + 1], 1.8, 'title');
-    if (sec.k === 'outro' && sec.i === 2) showCard(pl, '', t('end'), 1.6, 'count');
+    if (sec.k === 'outro' && sec.i === 2 && BALL.target < 1) showCard(pl, '', t('end'), 1.6, 'count');   // com o efeito especial em cena, o cartão do fim espera (ver onBeat)
     direct(pl, sec, null);
   } else if (sec.k === 'intro') {
     direct(pl, sec, null);
@@ -5421,7 +5809,9 @@ function onBeat(pl, bi) {
   if (bi % 2 === 0) reframe(pl);
   const mi = Math.floor(bi / 4), sec = sectionOf(mi), k = bi % 4;
   if (sec.k === 'intro' && sec.i === 3 && !state.replay) showCard(pl, '', t('count')[k], .5, 'count');
+  if (bi === END_CARD_BI && BALL.target >= 1) showCard(pl, '', t('end'), 1.2, 'count');   // efeito especial em cena: o "Fim!" só entra depois do auge, para não tapar
 }
+const END_CARD_BI = (TOTAL_MEAS - 1) * 4 + 1;
 function judge(pl, n, j, d) {
   n.j = j; n.dt = d; if (state.replay) rpPress(pl, n, j);
   pl.fx2d.push({ lane: n.lane, j, t0: fx2dNow() });
@@ -5990,7 +6380,14 @@ const RP = { seek: false, drag: null, data: null, seg: 0, orient: store.get('rpO
 // partes: a partida inteira e cada bloco (com a contagem/cartão antes e a pose parada depois)
 const RP_SEGS = [{ mi0: 0, mi1: 36, T0: -.4 }, { mi0: 3, mi1: 13 }, { mi0: 13, mi1: 23 }, { mi0: 23, mi1: 34 }];
 const segT0 = sg => sg.T0 !== undefined ? sg.T0 : sg.mi0 * MEAS - .02;
-const segLen = sg => sg.mi1 * MEAS - segT0(sg);
+// a partida gravada tem o efeito especial do fim? (dupla sem nenhum erro no bloco 3) Aí a parte do bloco 3 vai até o fim da música, para a cena caber inteira
+function rpHasFx() {
+  const D = RP.data; if (!D || !D.two || D.p.length < 2 || !PHASES[D.ph]) return false;
+  let n0 = 0; for (let b = 0; b < 2; b++) for (const str of PHASES[D.ph].pat[b]) for (const ch of str) n0 += ch === '.' ? 0 : ch === 'L' || ch === 'R' ? 1 : 2;
+  return D.p.every(log => log.length > n0 && log.slice(n0).every(r => r[0] !== 2 && r[2] !== 2));
+}
+const segEnd = i => (i === 3 && rpHasFx() ? TOTAL_MEAS : RP_SEGS[i].mi1) * MEAS;
+const segLen = i => segEnd(i) - segT0(RP_SEGS[i]);
 function saveReplay() {
   const J = { p: 0, g: 1, m: 2 };
   RP.data = { v: 1, ph: PHI, two: state.two, chars: PL.map(p => p.charId), at: Date.now(),
@@ -6012,7 +6409,7 @@ function replayPrepare(sgI) {
   if (D.ph !== PHI) setPhase(D.ph);
   D.chars.forEach((id, i) => { if (PL[i].charId !== id) setPlayerChar(PL[i], id); });
   endTransformUI(); setTwo(!!D.two);
-  RP.seg = sgI; RP.t0 = T0; RP.t1 = sg.mi1 * MEAS; RP.mode = 'pl'; RP.fp = 0; RP.both = false; RP.caps = []; RP.cards = []; RP.syncs = []; RP.press = []; RP.alt = null; RP.angOff = 0; RP.angT = 0; RP.occT0 = -1;
+  RP.seg = sgI; RP.t0 = T0; RP.t1 = segEnd(sgI); RP.mode = 'pl'; RP.fp = 0; RP.both = false; RP.caps = []; RP.cards = []; RP.syncs = []; RP.press = []; RP.alt = null; RP.angOff = 0; RP.angT = 0; RP.occT0 = -1;
   Object.assign(state, { screen: 'play', replay: true, paused: false, demo: false, songT: T0, clockInit: false, mi: sg.mi0 - 1, bi: Math.floor(T0 / BEAT), ended: false });
   const JN = ['p', 'g', 'm'];
   ACTIVE.forEach((pl, k) => {
@@ -6201,7 +6598,7 @@ function directorCam(dt) {
     panoCamera(dt);
     // algo do cenário na frente do casal: gira o ângulo da câmera até achar um caminho livre
     const o = occCheck(PL, cam.position);
-    if (o.hit && now > RP.angT && !whaleCamPose(cam.aspect)) {
+    if (o.hit && now > RP.angT && !cineCam(cam, false)) {
       for (const off of [.6, -.6, 1.2, -1.2, 1.9, -1.9, PI]) { const q = panoPosAt(off); if (q && !blocked(q, o.pts)) { RP.angOff += off; break; } }
       RP.angT = now + 1.5; RP.occT0 = -1; PANO.snap = true;
     }
@@ -6377,7 +6774,7 @@ function openReplayScreen() {
     const b = document.createElement('button'); b.className = 'rpSeg'; b.setAttribute('aria-pressed', String(i === RP.seg));
     b.innerHTML = '<b></b><small></small>';
     b.querySelector('b').textContent = i ? `${t('block')} ${i} · ${t('blocks')[i - 1]}` : t('rpWhole');
-    b.querySelector('small').textContent = fmtDur(segLen(sg) + (i ? 0 : RP_INTRO));
+    b.querySelector('small').textContent = fmtDur(segLen(i) + (i ? 0 : RP_INTRO));
     b.onclick = () => { RP.seg = i; openReplayScreen(); }; segs.appendChild(b);
   });
   $('#rpV').setAttribute('aria-pressed', String(RP.orient === 'v')); $('#rpH').setAttribute('aria-pressed', String(RP.orient === 'h'));
@@ -6428,7 +6825,7 @@ async function renderAudio(T0, dur0, sfx, prog = () => {}, IL = 0) {
     sched(() => { for (let k = a; k < Math.min(s1, a + 48); k++) playStep(k, IL + k * S16 - T0); });
     prog('sched', (a - s0) / Math.max(1, s1 - s0)); await sleep0();
   }
-  sched(() => { for (const [k, a, ts] of sfx) { const at = IL + ts - T0; if (at < IL || at > dur) continue; if (k === 'name') SFX.name(a, at); else if (k === 'sync') SFX.sync(at); else if (k === 'duo') SFX.duo(at); else if (k === 'whale') SFX.whale(at); else if (k === 'splash') SFX.splash(at); } });
+  sched(() => { for (const [k, a, ts] of sfx) { const at = IL + ts - T0; if (at < IL || at > dur) continue; if (k === 'name') SFX.name(a, at); else if (k === 'sync') SFX.sync(at); else if (k === 'duo') SFX.duo(at); else if (k === 'whale') SFX.whale(at); else if (k === 'splash') SFX.splash(at); else if (k === 'star') SFX.star(a, 0, at); } });
   // 2) grava; a cada trecho o contexto pausa um instante, o que dá o andamento real da gravação
   try {
     const step = Math.max(.5, dur / 80);
@@ -6519,7 +6916,7 @@ async function exportReplay(sgI) {
     venc.configure(V.cfg);
     // a partida roda em passos fixos, sem relógio de áudio; cada quadro vai para o codificador
     state.manual = true; state.exporting = true; replayPrepare(sgI); show('export'); layout();
-    const IL = sgI === 0 ? RP_INTRO : 0, dur = segLen(RP_SEGS[sgI]) + 1, N = Math.ceil((IL + dur) * EXP_FPS), dt = 1 / EXP_FPS, T0 = RP.t0;
+    const IL = sgI === 0 ? RP_INTRO : 0, dur = segLen(sgI) + 1, N = Math.ceil((IL + dur) * EXP_FPS), dt = 1 / EXP_FPS, T0 = RP.t0;
     if (IL) rpIntroStart(0);
     for (let i = 0; i < N; i++) {
       if (RP.exp.cancel) throw new Error('cancel');
@@ -6607,21 +7004,21 @@ function tick(nowMs, forceDt) {
   simT = tt;
   if (dt > 0) updBases(dt); else if (preview && PAIR.target) pairUpdate(0);
   for (const pl of ACTIVE) animate(pl, tt, dt);
-  if (RP.seek) { for (const pl of ACTIVE) updateCamera(pl, dt); directorCam(dt); return; }   // busca no replay: só o estado do jogo e das câmeras
+  if (RP.seek) {   // busca no replay: só o estado do jogo, das câmeras e da cena da baleia (as outras saem do relógio)
+    ballUpdate(dt);
+    if (PHI === 2 && WORLD3) { if (BALL.target >= 1) beachUpdate(WORLD3, state.songT, dt, .55, true); else whaleUpdate(WORLD3, state.songT, 0, false); }
+    for (const pl of ACTIVE) updateCamera(pl, dt); directorCam(dt); return;
+  }
   updFx(dt); updParticles(dt);
   if (STARS) { const ts = nowMs / 1000; for (let i = 0; i < STARS.n; i++) STARS.alpha[i] = .55 + .45 * Math.sin(ts * 1.7 + STARS.phase[i]); STARS.geo.attributes.palpha.needsUpdate = true; }
-  if (PHI === 1 && WORLD2) { ballUpdate(dt); const play = state.screen === 'play'; discoUpdate(WORLD2, play ? state.songT : nowMs / 1000, dt, play ? hypeOf(state.mi) : .55, BALL.w, BALL.w > .001 ? BALL.at : null); }
-  if (PHI === 2 && WORLD3) {
-    ballUpdate(dt); const play = state.screen === 'play';
-    // a baleia aparece na direção em que a câmera olha quando começa a antecipação do final a dois
-    WORLD3.cam = PANO.on ? PANO.cam : ACTIVE[0].cam;
-    if (BALL.target > .3 && !WORLD3.placed) { whaleSpot(WORLD3, WORLD3.cam); WORLD3.placed = 1; } else if (BALL.target === 0 && BALL.w < .05) WORLD3.placed = 0;
-    beachUpdate(WORLD3, play ? state.songT : nowMs / 1000, dt, play ? hypeOf(state.mi) : .55, BALL.w, BALL.target >= 1);
-  }
+  ballUpdate(dt);
+  if (PHI === 1 && WORLD2) { const play = state.screen === 'play'; discoUpdate(WORLD2, play ? state.songT : nowMs / 1000, dt, play ? hypeOf(state.mi) : .55, BALL.lit, BALL.w > .001 ? BALL.at : null); }
+  if (PHI === 2 && WORLD3) { const play = state.screen === 'play'; beachUpdate(WORLD3, play ? state.songT : nowMs / 1000, dt, play ? hypeOf(state.mi) : .55, BALL.target >= 1); }
   if (BULBS) { const ts = nowMs / 1000; for (let i = 0; i < BULBS.n; i++) BULBS.alpha[i] = .75 + .25 * Math.sin(ts * 3 + i * 1.3); BULBS.geo.attributes.palpha.needsUpdate = true; }
   for (const pl of ACTIVE) { if (preview) pl.tv.snap = true; updateCamera(pl, dt); }
   if (state.replay) directorCam(dt); else if (PANO.on) panoCamera(dt);
   if (RP.seek) return;
+  if (PHI === 0) starUniTick();
   render3D();
   if (state.replay) { if (RP.seek) return; if (!RP.exp) { if (!RP.drag) $('#rpProg').style.width = (rpFrac() * 100).toFixed(1) + '%'; drawRpOverlay(); if (RP.orient === 'h' && PANO.rotQ !== TILT.q) panoLayout(); } }
   else for (const pl of ACTIVE) { drawLanes(pl, tt); placeNames(pl); }
@@ -6742,7 +7139,21 @@ window.UG = {
   replay: (seg, o, c) => { if (o) RP.orient = o; if (c) RP.cam = c; playReplay(seg || 0); }, rpLock: (pos, aim, fov) => { RP.lock = pos ? { pos, aim, fov } : null; }, pairPos: () => ({ pos: PAIR.pos.toArray(), yaw: PAIR.yaw, pl: PL.map(q => q.W.chest.toArray()) }), wcam: () => { const r = v => v.toArray().map(x => +x.toFixed(2)), d = new THREE.Vector3(); PANO.cam.getWorldDirection(d); return { c: WORLD3 && +WORLD3.whale.ct.toFixed(2), wc: r(WC.pos), aim: r(WC.aim), w: +WC.w.toFixed(2), cam: r(PANO.cam.position), dir: r(d), fov: PANO.cam.fov, asp: +PANO.cam.aspect.toFixed(2), P: r(PAIR.pos), whale: WORLD3 && r(WORLD3.whale.g.position), at: WORLD3 && r(WORLD3.whale.at) }; }, bones: () => PL.map(q => { const U_ = q.uni, o = { yaw: +q.uni.root.rotation.y.toFixed(3), root: U_.root.position.toArray().map(v => +v.toFixed(2)) }; for (const k of ['chest', 'hornTip', 'handL', 'handR', 'hpL', 'hpR', 'knL', 'knR', 'skL', 'skR', 'shL', 'shR']) { const v = new THREE.Vector3(); U_[k].getWorldPosition(v); o[k] = v.toArray().map(x => +x.toFixed(2)); } return o; }), perfectReplay: (ph, two, chars) => perfectReplay(ph, two, chars), whale: () => WORLD3 && { eye: +WORLD3.whale.eyes[0].scale.y.toFixed(2), t: +WORLD3.whale.t.toFixed(2), at: WORLD3.whale.at.toArray(), w: +BALL.w.toFixed(2), target: BALL.target }, replayStop: () => replayStop(), rpx: () => ({ t0: RP.t0, t1: RP.t1, paused: state.paused, drag: !!RP.drag, seek: RP.seek, tilt: TILT.q, rotQ: PANO.rotQ, intro: RP.intro && +RP.intro.t.toFixed(2), frac: +rpFrac().toFixed(3), songT: +state.songT.toFixed(2), mus: MUS.on && !MUS.end, stT: ACTIVE.map(pl => pl.stage ? +pl.stage.t.toFixed(2) : null) }), rpSeek: f => rpSeek(f), rp: () => ({ on: !!state.replay, seg: RP.seg, fp: RP.fp, both: RP.both, mode: RP.mode, songT: state.songT, caps: RP.caps.length, score: ACTIVE.map(pl => pl.score), alt: !!RP.alt, angOff: +RP.angOff.toFixed(2), occ: blocked(PANO.cam.position, occTargets(state.two && PAIR.w > .5 ? PL : [PL[RP.fp]])), press: RP.press.length }),
   exportReplay: async (seg, o, c) => { if (o) RP.orient = o; if (c) RP.cam = c; await exportReplay(seg || 0); const E = RP.exp; return E && { ok: !!E.blob, size: E.blob ? E.blob.size : 0, codec: E.codec, error: E.error, name: E.name }; },
   exportBlob: async () => { const E = RP.exp; if (!E || !E.blob) return null; const b = new Uint8Array(await E.blob.arrayBuffer()); let s = ''; for (let i = 0; i < b.length; i += 32768) s += String.fromCharCode.apply(null, b.subarray(i, i + 32768)); return btoa(s); }, ball: () => ({ target: BALL.target, w: +BALL.w.toFixed(3), at: BALL.at.toArray().map(v => +v.toFixed(2)) }),
-  gap: () => +((((PL[1].base.s - PL[0].base.s) % PATH_L) + PATH_L) % PATH_L / PATH_L).toFixed(3)
+  gap: () => +((((PL[1].base.s - PL[0].base.s) % PATH_L) + PATH_L) % PATH_L / PATH_L).toFixed(3),
+  // efeito especial do pouso final: relógio, gatilho e o unicórnio de estrelas (starAt põe a cena num instante, para ver quadros parados)
+  fx: () => ({ ph: PHI, target: BALL.target, t0: BALL.t0, c: +fxClock().toFixed(3), w: +BALL.w.toFixed(3), lit: +BALL.lit.toFixed(3) }),
+  starAt(c) { BALL.target = 1; BALL.t0 = (preview ? preview.t : state.songT) - c; },
+  // um som refeito fora do tempo real: pico, volume médio e o contorno (um valor a cada 25 ms)
+  async sfxProbe(kind, dur = 2.6) {
+    initAudio(); const oac = new OfflineAudioContext(1, Math.ceil(dur * 48000), 48000), sb = oac.createGain(); sb.connect(oac.destination);
+    const saved = [AC, musicBus, sfxBus]; try { AC = oac; musicBus = sb; sfxBus = sb; if (kind === 'whale') SFX.whale(.05); else if (kind === 'splash') SFX.splash(.05); else if (kind === 'name') SFX.name(3, .05); else SFX.star(kind, 0, .05); } finally { [AC, musicBus, sfxBus] = saved; }
+    const d = (await oac.startRendering()).getChannelData(0), env = []; let pk = 0, sq = 0, bad = 0, w = 0;
+    for (let i = 0; i < d.length; i++) { const v = d[i]; if (!isFinite(v)) bad++; pk = Math.max(pk, Math.abs(v)); sq += v * v; w += v * v; if (i % 1200 === 1199) { env.push(+Math.sqrt(w / 1200).toFixed(3)); w = 0; } }
+    const zc = []; for (let k = 0; k + 2400 <= d.length; k += 2400) { let n = 0; for (let i = k + 1; i < k + 2400; i++) if ((d[i - 1] < 0) !== (d[i] < 0)) n++; zc.push(n * 10); }   // cruzamentos por zero a cada 50 ms: ×10 ≈ o dobro da frequência dominante
+    return { peak: +pk.toFixed(3), rms: +Math.sqrt(sq / d.length).toFixed(4), bad, env, zc };
+  },
+  expSfx: () => RP.exp && RP.exp.sfx.map(e => [e[0], e[1], +e[2].toFixed(3)]), starLog: on => { if (on !== undefined) SFX.starLog = on ? [] : null; return SFX.starLog; },
+  star: () => { const Z = SUNI, r = v => v.toArray().map(x => +x.toFixed(2)); return { built: !!Z, on: !!(Z && Z.g.visible && Z.P.geo.drawRange.count + Z.L.geo.drawRange.count + Z.F.geo.drawRange.count > 0), c: +(PHI === 0 ? fxClock() : -1).toFixed(3), pts: Z ? Z.P.geo.drawRange.count : 0, lines: Z ? Z.L.geo.drawRange.count / 2 : 0, tris: Z ? Z.F.geo.drawRange.count / 3 : 0, pos: Z && r(Z.pos), cam: r((PANO.on ? PANO.cam : ACTIVE[0].cam).position), sc: r(SC.pos), w: +SC.w.toFixed(2), sky: Z ? [...Z.home].filter(j => STARS.alpha[j] < .02).length : 0, bulbs: BULBS ? +BULBS.alpha[0].toFixed(2) : null }; }
 };
 })();
 </script>
