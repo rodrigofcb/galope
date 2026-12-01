@@ -3775,6 +3775,118 @@ const ALT = {
 
 // figuras a dois (chaves com nome: 0.5, 0.6, 1.5, 1.6): ALT.duo
 // @@ALT-DUO@@
+{ // tudo dentro de um bloco só: os ajudantes daqui não vazam para as outras tabelas
+  // A = o mais alto (fica à esquerda do casal, x > 0), B = o outro. As mãos se encontram só por ângulos e vagas: onde a
+  // distância depende do tamanho de cada um, a vaga usa a altura do personagem (tirada do alcance guardado em PAIR.reach)
+  const hOf = (P, r) => (P.reach[r] - .125) / 1.4125;   // altura (m) de quem faz o papel r
+  const BACK = { lean: .34, hd: -.12, side: 0, tw: 0, hy: 0, ...A(.9, .4, -.35), lL: [.06, .15, .42], lR: [.06, .15, .42], fL: 0, fR: 0, tail: .35, sq: 1 };   // de volta à patinação do casal
+  const tbOf = an => (simT - an.t0) / BEAT;   // tempo da figura (batidas), pelo relógio da partida: vale também nas prévias paradas
+  // aro de arco-íris deitado no gelo, girando em volta do casal enquanto dura o giro: rad(P) = raio, cx = centro (x do casal)
+  const floorRing = (an, rad, cx = 0) => {
+    const m = new THREE.Mesh(rainbowGeo(new THREE.TorusGeometry(1, .045, 3, 40)), psxMat({ vc: true, additive: true, emissive: 1, opacity: 0, side: DS }));
+    m.rotation.x = HP; m.position.y = .06;
+    an.fx.push(addFx(m, PAIR.fx, MEAS * 1.05, (k, a, dt, al) => {
+      const tb = tbOf(an), r = rad(PAIR); m.scale.set(r, r, 1); m.position.x = cx * PAIR.sideA; m.rotation.z -= dt * 7;
+      setOpacity(m, .6 * sm(.6, 1.1, tb) * (1 - sm(3.1, 3.6, tb)) * al);
+    }));
+  };
+  { // 1.5 · Ciranda Cossaca: de frente um para o outro, de mãos dadas, os dois no agachamento cossaco (sentados no calcanhar
+    // de uma perna, a outra esticada para o lado) girando em volta do centro; a perna esticada troca a cada tempo
+    const ang = tb => TAU * 2 * spinEase(seg(tb, .7, 3.5)), on = tb => sm(0, .8, tb) * (1 - sm(3.3, 4, tb));
+    const SUP = [1.7, HP - .3, 2.6], OUT = [1.3, .1, .05];   // perna de apoio (patim quase chato no chão) e perna esticada (ponta para fora)
+    const squat = left => left ? { lL: OUT, lR: SUP, fL: .9, fR: -.8 } : { lL: SUP, lR: OUT, fL: -.8, fR: .9 };
+    const TUCK = { lL: [1.6, HP - .25, 2.5], lR: [1.6, HP - .25, 2.5], fL: -.7, fR: -.7, sq: .93 };   // os dois joelhos dobrados, entre uma perna e a outra
+    // (chaves dobradas na chegada e na saída de cada pose: a perna esticada para no tempo, sem passar do ponto)
+    const mk = (e, a) => clip(4, [
+      [.5, { lean: .2, hd: -.1, ...A(1.25, a, -.25), lL: [.7, HP, 1.3], lR: [.7, HP, 1.3], sq: .92 }],
+      [.93, { lean: -.2, hd: -.25, tw: 0, hy: 0, ...A(e, a, -.05), ...squat(1), tail: .85, sq: 1 }], [1, {}], [1.5, {}], [1.56, {}],
+      [1.74, TUCK], [1.93, { ...squat(0), sq: 1 }], [2, {}], [2.5, {}], [2.56, {}],
+      [2.74, TUCK], [2.93, { ...squat(1), sq: 1 }], [3, {}], [3.3, {}], [3.36, {}],
+      [3.7, { lean: .3, hd: -.15, side: 0, ...A(1.0, 1.1, -.4), lL: [.5, HP, 1.0], lR: [.5, HP, 1.0], fL: 0, fR: 0, sq: .95 }],
+      [4, BACK]
+    ]);
+    ALT.duo['1.5'] = { clips: [mk(1.46, HP), mk(1.52, HP - .06)], slot(r, tb, P) {
+      const sg = r ? -1 : 1, k = on(tb), a = ang(tb) + (r ? PI : 0), R0 = .41 * hOf(P, r) - .005;
+      const fx = R0 * Math.cos(a), fz = -R0 * Math.sin(a);
+      return dslot(lerp(sg * SIDE, fx, k), lerp(0, fz, k), lerpA(0, lookTo(-fx, -fz), k), 0);
+    }, fx(an) { floorRing(an, P => .41 * (hOf(P, 0) + hOf(P, 1)) / 2 + .95); } };
+  }
+  { // 0.5 · Moonwalk Espelhado: de frente um para o outro, as palmas quase se tocando, A desliza de costas e B de frente,
+    // um o espelho do outro; depois trocam o avanço apontando: no 3º tempo A aponta para B (que se ergue na ponta dos
+    // patins, a mão na aba do chapéu) e no 4º é a vez de B
+    const BROW = [2.0, 1.57, -1.8];
+    // passo do moonwalk: um patim na ponta com o joelho dobrado, o outro chato e esticado atrás; a mão de um lado na aba e a
+    // palma do outro à frente (a de A um pouco mais baixa e a de B mais alta, para ficarem na mesma altura)
+    const step = e => ({ lean: .22, hd: -.15, side: 0, tw: 0, hy: 0, aL: BROW, aR: [e, HP, -.35], lL: [.6, HP, 1.1], lR: [.2, -HP, .05], fL: .15, fR: -.25, tail: .5, sq: 1 });
+    // avanço para a direita apontando (perna e braço direitos esticados para o lado, a esquerda dobrada) e a pose na ponta dos patins
+    const LUNGE = { lean: .1, hd: -.1, side: -.12, tw: 0, hy: -.9, aL: HIP, aR: [1.5, 0, -.02], lL: [1.19, 1.2, 1.19], lR: [.8, .05, .03], fL: 0, fR: 0, tail: .8, sq: 1 };
+    const TOES = { lean: -.08, hd: .15, side: -.14, tw: 0, hy: -.5, aL: BROW, aR: [.6, -.9, -.3], lL: [.08, .3, .25], lR: [.08, .3, .25], fL: .9, fR: .9, tail: .9, sq: 1.04 };
+    const MA = step(1.45), MA2 = mirrorP(P(MA)), MB = step(1.555), MB2 = mirrorP(P(MB));
+    const cA = clip(4, [[.5, MA], [1, MA2], [1.5, MA], [2, LUNGE], [2.6, {}], [3, TOES], [3.5, {}], [4, BACK]]);
+    const cB = clip(4, [[.5, MB2], [1, MB], [1.5, MB2], [2, mirrorP(P(TOES))], [2.6, {}], [3, mirrorP(P(LUNGE))], [3.5, {}], [4, BACK]]);
+    const face = tb => sm(0, .5, tb) * (1 - sm(1.6, 2, tb)), drift = tb => .8 * sm(.5, 1.9, tb) * (1 - sm(2, 3.4, tb)), on = tb => sm(0, .5, tb) * (1 - sm(3.5, 4, tb));
+    ALT.duo['0.5'] = { clips: [cA, cB], slot(r, tb, P) {
+      // a distância deixa um palmo entre as palmas esticadas (e sobra para o avanço não alcançar o outro)
+      const sg = r ? -1 : 1, d = lerp(SIDE, .467 * hOf(P, r) + .12, on(tb));
+      return dslot(sg * d + drift(tb), 0, -sg * HP * face(tb), 0);
+    }, fx(an) {
+      // o espelho: uma moldura dourada com um vidro quase invisível entre as palmas, que acompanha o deslize e some antes do avanço
+      const g = new THREE.Group(), gold = psxMat({ color: 0xffd660, additive: true, emissive: 1, opacity: 0 });
+      for (const [h, d, y, z] of [[2.5, .05, 0, -.66], [2.5, .05, 0, .66], [.05, 1.37, 1.25, 0], [.05, 1.37, -1.25, 0]]) { const b = new THREE.Mesh(new THREE.BoxGeometry(.05, h, d), gold); b.position.set(0, y, z); g.add(b); }
+      const glass = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 2.46), psxMat({ color: 0xbfe8ff, additive: true, emissive: 1, opacity: 0, side: DS })); glass.rotation.y = HP; g.add(glass);
+      g.position.y = 1.32;
+      an.fx.push(addFx(g, PAIR.fx, MEAS * 1.05, (k, a, dt, al) => {
+        const tb = tbOf(an), o = sm(.35, .7, tb) * (1 - sm(1.6, 1.95, tb)) * al;
+        g.position.x = drift(tb) * PAIR.sideA; setOpacity(g, .8 * o); setOpacity(glass, .14 * o);
+      }));
+    } };
+  }
+  { // 0.6 · Sofá Voador de Dois Lugares: lado a lado, o braço de dentro por trás do outro, os dois sentados no calcanhar da
+    // perna de dentro (na ponta do patim), a de fora esticada à frente, deitados para trás como num sofá que faz curvas
+    const SIT_A = { lean: -.45, hd: .35, side: 0, tw: 0, hy: 0, aL: [2.4, .5, -.2], aR: [2.03, -.55, -1.15], lL: [1.5, HP - .1, .05], lR: [1.8, HP, 2.7], fL: .4, fR: -.5, tail: .9, sq: 1 };
+    const SIT_B = { lean: -.45, hd: .35, side: 0, tw: 0, hy: 0, aL: [1.66, -.74, -.85], aR: [2.4, .5, -.2], lL: [1.8, HP, 2.7], lR: [1.5, HP - .1, .05], fL: -.5, fR: .4, tail: .9, sq: 1 };
+    const mk = (S, o) => clip(4, [
+      [.5, { lean: .1, hd: 0, aL: S.aL, aR: S.aR, lL: [.7, HP, 1.3], lR: [.7, HP, 1.3], sq: .92 }],
+      [1, S], [1.6, {}],
+      [2, { lean: -.7, hd: .5, [o ? 'lR' : 'lL']: [1.8, HP - .1, .05], [o ? 'aR' : 'aL']: [2.8, .3, -.1] }], [2.6, {}],
+      [3, { lean: -.45, hd: .35, [o ? 'lR' : 'lL']: [1.5, HP - .1, .05], [o ? 'aR' : 'aL']: [1.6, 1.2, -.1] }], [3.3, {}],
+      [3.7, { lean: .3, hd: -.1, ...A(1.2, .6, -.3), lL: [.5, HP, 1.0], lR: [.5, HP, 1.0], fL: 0, fR: 0, sq: .95 }],
+      [4, BACK]
+    ]);
+    const on = tb => sm(0, .8, tb) * (1 - sm(3.3, 4, tb)), sw = tb => sm(.3, 1, tb) * (1 - sm(3, 3.7, tb));
+    ALT.duo['0.6'] = { clips: [mk(SIT_A, 0), mk(SIT_B, 1)], slot(r, tb) {
+      // o sofá ziguezagueia: vira para um lado e para o outro a cada tempo, e os dois vão juntos
+      const k = on(tb), w = sw(tb), yw = -.55 * Math.cos(PI * (tb - 1)) * w, cx = -.25 * Math.sin(PI * (tb - 1)) * w, d = (r ? -1 : 1) * lerp(SIDE, .34, k);
+      return dslot(cx + d * Math.cos(yw), -d * Math.sin(yw), yw, 0);
+    } };
+  }
+  { // 1.6 · Carrossel do Paletó de Lantejoulas: A gira em pé na ponta dos patins, os braços abertos; B, presa à mão dele,
+    // roda em volta sentada bem baixo na ponta de um patim só, a outra perna recolhida
+    const ang = tb => TAU * 2 * spinEase(seg(tb, .7, 3.5)), on = tb => sm(0, .8, tb) * (1 - sm(3.3, 4, tb)), env = tb => sm(.4, .9, tb) * (1 - sm(3.3, 3.8, tb));
+    // quanto mais alto A em relação a B, mais os dois se inclinam para o lado para as mãos se acharem na mesma altura
+    const tilt = () => .43 * (hOf(PAIR, 0) - hOf(PAIR, 1)) - .042;
+    const JKT = { lean: 0, hd: -.2, side: -.08, tw: 0, hy: 0, aL: [2.0, 0, -.05], aR: [.83, 0, -.15], lL: [.03, 0, .05], lR: [.03, 0, .05], fL: .9, fR: .9, tail: .9, sq: 1.03 };
+    const LOW = { lean: .25, hd: -.3, side: .15, tw: 0, hy: 0, aL: [2.1, -.3, -.08], aR: [1.3, 0, -.05], lL: [1.8, HP, 2.65], lR: [2.2, HP - .5, 2.3], fL: -.4, fR: .3, tail: .8, sq: 1 };
+    const cA = clip(4, [
+      [.5, { lean: .15, hd: -.1, aL: [1.4, .3, -.2], aR: [1.1, 0, -.1], lL: [.2, .2, .4], lR: [.2, .2, .4], sq: .94 }],
+      [.9, JKT], [1, {}], [2, { aL: [2.5, 0, -.05] }], [3, { aL: [2.0, 0, -.05] }], [3.3, {}],
+      [3.7, { lean: .3, hd: -.15, side: 0, ...A(1.2, .5, -.3), lL: [.3, HP, .6], lR: [.3, HP, .6], fL: 0, fR: 0, sq: .96 }],
+      [4, BACK]
+    ], tb => ({ side: (-.08 + tilt()) * env(tb) }));
+    const cB = clip(4, [
+      [.5, { lean: .3, hd: -.1, aL: [1.6, 0, -.1], aR: [1.1, .3, -.2], lL: [.8, HP, 1.4], lR: [.8, HP, 1.4], sq: .92 }],
+      [.9, LOW], [1, {}], [2, { aR: [.9, -.3, -.05] }], [3, { aR: [1.5, 0, -.05] }], [3.3, {}],
+      [3.7, { lean: .3, hd: -.15, side: 0, ...A(1.2, .5, -.3), lL: [.5, HP, 1.0], lR: [.5, HP, 1.0], fL: 0, fR: 0, sq: .95 }],
+      [4, BACK]
+    ], tb => ({ side: (.15 + tilt()) * env(tb) }));
+    ALT.duo['1.6'] = { clips: [cA, cB], slot(r, tb, P) {
+      const a = ang(tb), u = on(tb), ax = lerp(SIDE, .3, u);
+      if (!r) return dslot(ax, 0, lerpA(0, a, u), 0);
+      const R = 1.19 * hOf(P, 1) - .51;
+      return dslot(lerp(-SIDE, .3 - R * Math.cos(a), u), R * Math.sin(a) * u, lerpA(0, a, u), 0);
+    }, fx(an) { floorRing(an, P => 1.19 * hOf(P, 1) - .51, .3); } };
+  }
+}
 // @@/ALT-DUO@@
 
 /* --------- estilo livre: qual variante vale e os acessos às tabelas de manobras --------- */
