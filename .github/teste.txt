@@ -1,2 +1,2 @@
-# commit publicado em /teste/ (ajustes em teste do jogo principal; ramo v22)
-1e53559a46d7da6a78f1426f94756ee6cd9becd2
+# commit publicado em /teste/ (ajustes em teste do jogo principal; ramo v24)
+ae3dcc076952025abd966846fd645169ba7c8306
