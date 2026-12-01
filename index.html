@@ -3761,6 +3761,134 @@ const ALT = {
 
 // deslizes (chaves 0.x): ALT.clips, ALT.spd, ALT.fx
 // @@ALT-GLIDES@@
+// Slalom freestyle com atitude de Michael Jackson: o patim apoia na ponta (fL/fR > 0) ou de sola inteira; os ângulos das
+// pernas saíram de uma conta de cinemática inversa, para os dois patins tocarem o chão juntos e uma perna não atravessar a outra.
+// (nomes com prefixo gld/GLD: cada grupo de manobras tem os seus ajudantes)
+const GLD_END = { lean: .34, side: 0, tw: 0, hd: -.12, hy: 0, ...A(.8, .4, -.35), lL: [.06, .15, .42], lR: [.06, .15, .42], fL: 0, fR: 0, tail: .35, sq: 1, yaw: 0 };
+const gldSwap = o => ({ lL: o.lR, lR: o.lL, fL: o.fR, fR: o.fL });   // troca as pernas de lado
+// Nas curvas o boneco inteiro inclina para dentro (base.bank) em volta do meio dos pés: com os patins afastados, ou apoiado num
+// pé só fora do centro, um patim afunda no gelo e o outro fica no ar. Nestas manobras o corpo fica de pé: a inclinação sai aos
+// poucos na entrada (como pairUpdate faz nas figuras a dois) e volta sozinha quando a manobra acaba.
+const gldUpright = (pl, an) => an.fx.push(addFx(null, null, MEAS * 1.2, (k, a, dt, al) => { pl.base.bank *= Math.exp(-dt * 60 * al * sm(-.2, .8, (simT - an.t0) / BEAT)); }));
+
+// 0.1 · zigue-zague de cones: as pernas abrem (na ponta dos patins) e cruzam a cada meio tempo, o quadril torce para o lado da perna de trás
+{
+  const AB = { lL: [.37, .7, .47], lR: [.37, .7, .47], fL: .45, fR: .45 };            // abertas, na ponta
+  const XE = { lL: [.43, 2.32, .31], lR: [.29, 3.16, .3], fL: .01, fR: -.31 };         // cruzadas, a esquerda na frente
+  const ME = { lL: [.41, 1.6, .6], lR: [.19, 1.64, .6], fL: .11, fR: -.11 };           // passando uma pela outra
+  const XD = gldSwap(XE), MD = gldSwap(ME);
+  const UA = { lean: .2, hd: -.12, side: 0, tw: 0, hy: 0, yaw: 0, aL: [.95, .1, -.15], aR: [.95, .1, -.15], sq: 1.03 };
+  const UM = { lean: .23, hd: -.08, side: 0, tw: 0, hy: 0, yaw: 0, aL: [.7, .1, -.28], aR: [.7, .1, -.28], sq: 1 };
+  const UE = { lean: .26, hd: 0, side: .06, tw: .3, hy: .15, yaw: -.3, aL: [.5, -.4, -.35], aR: [.58, .7, -.5], sq: .97 };
+  const UD = { lean: .26, hd: 0, side: -.06, tw: -.3, hy: -.15, yaw: .3, aL: [.58, .7, -.5], aR: [.5, -.4, -.35], sq: .97 };
+  ALT.clips['0.1'] = clip(4, [
+    [.5, { ...UA, ...AB }],
+    [.75, { ...UM, ...ME }], [1, { ...UE, ...XE }], [1.25, { ...UM, ...ME }], [1.5, { ...UA, ...AB }],
+    [1.75, { ...UM, ...MD }], [2, { ...UD, ...XD }], [2.25, { ...UM, ...MD }], [2.5, { ...UA, ...AB }],
+    [2.75, { ...UM, ...ME }], [3, { ...UE, ...XE }], [3.25, { ...UM, ...ME }],
+    [3.5, { ...UA, lL: [.22, .5, .4], lR: [.22, .5, .4], fL: .2, fR: .2, sq: 1 }],
+    [4, GLD_END]
+  ]);
+  ALT.spd['0.1'] = 3.4;
+  // a fila de cones: um por meio tempo, onde o corpo vai estar quando as pernas abrem ou cruzam; ficam parados no mundo
+  // (com reflexo, como os bonecos) e somem com a manobra. Na prévia parada (UG.altShow), passam por baixo como numa esteira.
+  const CONE_COL = [0xff4f8b, 0x4dd64a, 0xffd23f, 0x3d8bff], CONE_N = 7;
+  ALT.fx['0.1'] = (pl, an) => {
+    const B = pl.base, g = new THREE.Group(), geo = new THREE.ConeGeometry(.085, .2, 5), v = ALT.spd['0.1'], still = ALTV.on && !ALTV.travel, lead = clamp(an.t0 - simT, -MEAS, MEAS);
+    const mats = CONE_COL.map(c => psxMat({ color: c, emissive: .3, side: DS }));
+    gldUpright(pl, an);
+    for (let i = 1; i <= CONE_N; i++) {
+      const m = new THREE.Mesh(geo, mats[i % mats.length]), t = lead + i * BEAT / 2; m.layers.set(1);
+      if (still) m.position.set(0, .1, v * i * BEAT / 2);
+      else { const d = t > 0 ? v * t + (B.spd - v) * (1 - Math.exp(-2.2 * t)) / 2.2 : B.spd * t; PATH.getPointAt((((B.s + d) % PATH_L) + PATH_L) % PATH_L / PATH_L, m.position); m.position.y = .1; }
+      g.add(m);
+    }
+    if (still) g.rotation.y = B.yaw;
+    an.fx.push(addFx(g, MIR, MEAS * 1.2, (k, a, dt, al) => {
+      const tau = simT - an.t0, kids = g.children;
+      if (still) g.position.set(B.pos.x - B.fwd.x * v * tau, 0, B.pos.z - B.fwd.z * v * tau);
+      for (let i = 0; i < kids.length; i++) { const s = Math.max(.001, easeOut(seg(tau, -.1 + i * .02, .02 + i * .02)) * al); kids[i].scale.set(s, s, s); kids[i].position.y = .1 * s; }
+    }));
+  };
+}
+
+// 0.2 · pernas em X: de lado para a pista, pernas cruzadas com os dois patins na ponta, braços abertos
+ALT.clips['0.2'] = clip(4, [
+  [.5, { lean: .2, hd: -.1, yaw: -.55, ...A(1.15, .1, -.2), lL: [.3, .6, .4], lR: [.3, .6, .4], fL: .4, fR: .4 }],
+  [1, { lean: .08, hd: -.15, yaw: -1.3, ...A(1.55, .05, -.08), lL: [.66, 2.35, .61], lR: [.5, 2.83, .59], fL: .76, fR: .45, sq: 1.03 }],
+  [1.5, { side: .1, aL: [1.8, .1, -.1], aR: [1.3, 0, -.1], fL: .66, fR: .55, sq: 1 }],
+  [2, { side: -.1, aL: [1.3, 0, -.1], aR: [1.8, .1, -.1], fL: .84, fR: .37 }],
+  [2.5, { side: 0, hy: -.3, aL: [2.3, .6, -1.6], aR: [.95, -.2, -.2], fL: .66, fR: .55 }],
+  [3, { hy: 0, ...A(1.55, .05, -.08), fL: .76, fR: .45, sq: 1.03 }],
+  [3.5, { lean: .25, yaw: -.5, ...A(1.1, .3, -.3), lL: [.2, .5, .38], lR: [.2, .5, .38], fL: .15, fR: .15, sq: 1 }],
+  [4, GLD_END]
+]);
+ALT.spd['0.2'] = 3.2; ALT.fx['0.2'] = gldUpright;
+
+// 0.3 · equilibrista: rola na ponta de um patim só, o outro pé cruzado na frente da canela, braços de corda bamba
+ALT.clips['0.3'] = clip(4, [
+  [.5, { lean: .2, hd: -.1, side: .06, ...A(1.1, .1, -.2), lL: [.05, .1, .35], lR: [.5, 1.3, .9], fL: .2, fR: 0 }],
+  [1, { lean: .1, hd: -.15, side: 0, ...A(1.55, 0, -.05), lL: [.03, 0, .08], lR: [.83, 1.82, 1.12], fL: .72, fR: .3, sq: 1.04 }],
+  [1.5, { side: .1, aL: [1.75, 0, -.05], aR: [1.35, 0, -.05], hy: .15 }],
+  [2, { side: -.1, aL: [1.35, 0, -.05], aR: [1.75, 0, -.05], hy: -.15 }],
+  [2.5, { side: .08, aL: [1.7, 0, -.05], aR: [1.4, 0, -.05], hy: .1 }],
+  [3, { side: 0, hy: 0, ...A(1.6, 0, -.05), fL: .85 }],
+  [3.5, { lean: .25, ...A(1.1, .3, -.3), lL: [.05, .1, .3], lR: [.4, 1.2, .6], fL: .15, fR: 0, sq: 1 }],
+  [4, GLD_END]
+]);
+ALT.spd['0.3'] = 3.0; ALT.fx['0.3'] = gldUpright;
+
+// 0.4 · super-homem: agachado na ponta dos dois patins, tronco deitado para a frente e os dois braços esticados à frente
+ALT.clips['0.4'] = clip(4, [
+  [.5, { lean: .1, hd: -.2, aL: [1.7, .3, -.1], aR: [2.2, -.5, -.1], lL: [.06, .3, .25], lR: [.06, .3, .25], fL: .5, fR: .5, sq: 1.05 }],
+  [1, { lean: 1.15, hd: -.9, ...A(2.7, 1.45, -.05), lL: [1.24, 1.54, 2.25], lR: [.9, 1.53, 2.24], fL: -.22, fR: -.53, sq: .97, tail: .8 }],
+  [1.5, { aL: [2.75, 1.5, 0], aR: [2.6, 1.4, -.15] }],
+  [2, { tw: .15, aL: [2.78, 1.5, 0], aR: [1.3, .9, -2.2] }],
+  [2.5, { tw: -.15, aL: [1.3, .9, -2.2], aR: [2.78, 1.5, 0] }],
+  [3, { tw: 0, lean: 1.2, ...A(2.75, 1.5, 0) }],
+  [3.5, { lean: .5, hd: -.3, ...A(1.2, .5, -.4), lL: [.58, 1.55, 1.08], lR: [.47, 1.54, 1.08], fL: -.5, fR: -.61, sq: 1, tail: .5 }],
+  [4, GLD_END]
+]);
+ALT.spd['0.4'] = 3.3;
+
+// 0.5 · Moonwalk de Purpurina: passo lateral apontando o dedo no tempo 1, meia-volta e desliza de costas com a mão na aba do
+// chapéu: o patim da ponta fica parado no chão e o de sola inteira escorrega para trás, trocando a cada meio tempo; sai com
+// outra meia-volta, que acaba antes de a manobra seguinte assumir (a troca vem um quarto de tempo antes do compasso)
+{
+  // passo do moonwalk (esquerdo escorrega de sola inteira, direito parado no chão na ponta): início, meio e três quartos; depois troca
+  const A0 = { lL: [.69, HP, .81], fL: -.12, lR: [.17, HP, 1.24], fR: -.27 }, AM = { lL: [.52, HP, .99], fL: -.47, lR: [.57, HP, 1.47], fR: -.09 }, A1 = { lL: [.21, HP, .88], fL: -.67, lR: [.89, HP, 1.47], fR: .22 };
+  const B0 = gldSwap(A0), BM = gldSwap(AM), B1 = gldSwap(A1);
+  const MW = { lean: .5, hd: 0, side: 0, tw: 0, hy: 0, aR: [2.03, 1.06, -1.67], aL: [.9, -1.3, -.9], sq: 1, tail: .6 };
+  const PT = { lean: .1, hd: -.15, side: -.12, tw: -.15, hy: -.6, aL: [.6, -.35, -1.9], aR: [1.55, 0, -.05], lL: [.67, 1.55, 1.33], lR: [.77, .24, .28], fL: -.67, fR: .65, sq: 1 };
+  const K = [
+    [.5, { lean: .12, hd: -.1, side: .08, aL: [.9, .2, -1.5], aR: [1.9, .4, -1.9], lL: [.03, 0, .1], lR: [1.15, 1.2, 1.5], fL: 0, fR: .3, sq: 1.04 }],
+    [.9, PT], [1.12, { aR: [1.6, .05, 0], side: -.14 }]
+  ];
+  for (let i = 0; i < 4; i++) { const t = 1.5 + i * .5, d = i % 2; K.push([t, { ...(i ? null : MW), ...(d ? B0 : A0), hd: d ? .1 : 0 }], [t + .19, d ? BM : AM], [t + .38, d ? B1 : A1]); }
+  K.push([3.5, { lean: .3, hd: -.1, ...A(1.0, .35, -.35), lL: [.22, .5, .4], lR: [.22, .5, .4], fL: .2, fR: .2, tail: .4 }], [4, GLD_END]);
+  ALT.clips['0.5'] = clip(4, K, tb => ({ yaw: -PI * easeIO(seg(tb, 1.06, 1.56)) - PI * easeIO(seg(tb, 3.27, 3.75)) }));
+  ALT.spd['0.5'] = 2.6; ALT.fx['0.5'] = gldUpright;
+}
+
+// 0.6 · Poltrona Voadora de Um Pé Só: afunda no tempo 1 e senta numa perna só (na ponta do patim), a outra esticada à frente
+// rolando no calcanhar; no tempo 2 a perna sai do chão, o corpo deita para trás e um braço vai para o alto; viaja sentado
+// fazendo uma curva leve e levanta no fim (de pé antes de a manobra seguinte assumir)
+{
+  const AG = { lL: [.78, 1.52, 1.71], lR: [.92, 1.53, 1.52], fL: -.67, fR: -.6 };   // agachado nos dois patins (entrada e saída)
+  ALT.clips['0.6'] = clip(4, [
+    [.5, { lean: .55, hd: -.2, ...A(1.2, 1.3, -.3), ...AG, sq: .95 }],
+    [1, { lean: .25, hd: -.15, aL: [1.5, .9, -.3], aR: [1.3, .4, -.3], lL: [1.45, 1.4, 2.1], lR: [1.25, 1.45, .5], fL: 0, fR: .35, sq: 1 }],
+    [1.5, { lean: -.4, hd: -.05, aL: [2.55, .4, -.2], aR: [1.4, -.4, -.15], lL: [1.85, 1.35, 2.55], lR: [1.28, 1.45, .05], fL: .3, fR: .52, tail: .6 }],
+    [2, { lean: -.6, hd: 0, aL: [2.92, 0, -.05], aR: [1.35, -.3, -.15], lR: [1.6, 1.45, .03], fR: .9 }],
+    [2.5, { aL: [2.5, .6, -.35], aR: [1.5, -.1, -.1], lR: [1.5, 1.45, .08] }],
+    [3, { aL: [2.92, 0, -.05], aR: [1.35, -.3, -.15], lR: [1.6, 1.45, .03] }],
+    [3.2, { aL: [2.75, .3, -.1], lR: [1.5, 1.45, .05] }],
+    [3.5, { lean: .5, hd: -.2, ...A(1.2, .8, -.35), ...AG, sq: .96, tail: .4 }],
+    [3.8, { lean: .36, hd: -.14, ...A(.9, .5, -.35), lL: [.33, 1.53, .7], lR: [.41, 1.54, .69], fL: -.38, fR: -.28, sq: 1 }],
+    [4, GLD_END]
+  ], tb => { const k = sm(1.2, 1.8, tb) * (1 - sm(2.9, 3.4, tb)), a = TAU * (tb - 1.5) / 2; return { tx: .35 * Math.sin(a) * k, yaw: .22 * Math.cos(a) * k }; });
+  ALT.spd['0.6'] = 3.1; ALT.fx['0.6'] = gldUpright;
+}
 // @@/ALT-GLIDES@@
 
 // giros (chaves 1.x): ALT.clips, ALT.spd, ALT.fx
