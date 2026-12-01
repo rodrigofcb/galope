@@ -3893,10 +3893,149 @@ ALT.spd['0.4'] = 3.3;
 
 // giros (chaves 1.x): ALT.clips, ALT.spd, ALT.fx
 // @@ALT-SPINS@@
+// Giros de slalom: o patim de apoio fica na ponta (fL/fR) e o corpo roda em volta dela, não do meio do corpo.
+// altPivot(o, x, z, w): leva para o eixo do giro o ponto (x, z) do corpo (a ponta do patim de apoio), com peso w
+const altPivot = (o, x, z, w) => { const c = Math.cos(o.spin), s = Math.sin(o.spin); o.tx = -(x * c + z * s) * w; o.tz = (x * s - z * c) * w; return o; };
+const ALT_END = { lean: .34, side: 0, tw: 0, hd: -.12, hy: 0, ...A(.9, .4, -.35), lL: [.06, .15, .42], lR: [.06, .15, .42], fL: 0, fR: 0, sq: 1, tail: .4 };   // de volta à remada
+{ // 1.1 · pivô apontando: uma volta na ponta do patim esquerdo, o braço direito apontando para o céu, a outra mão no cinto;
+  // a volta cabe num tempo (do 1 ao 2), segura apontando e no 3 desce com a outra ponta tocando o chão ao lado
+  const UP = { lean: -.04, side: 0, tw: 0, hd: -.3, aL: [.75, -.6, -1.9], aR: [3.0, 0, 0], lL: [.02, 0, .03], lR: [.95, HP, 1.7], fL: 1.05, fR: .5, sq: 1.07, tail: .8 };
+  const on = tb => sm(.55, 1, tb) * (1 - sm(2.85, 3.3, tb));
+  ALT.clips['1.1'] = clip(4, [
+    [.5, { lean: .42, side: .08, tw: -.35, hd: -.05, aL: [1.1, 1.2, -.6], aR: [.8, 2.1, -1.0], lL: [.08, .15, .62], lR: [.3, -1.0, .35], sq: .92 }],
+    [1, UP],
+    [2.7, { sq: 1.04 }],
+    [3, { lean: .05, hd: -.2, lL: [.1, .2, .4], lR: [.4, -.2, .12], fL: 0, fR: .9, sq: .97 }],
+    [3.6, { lean: .3, hd: -.15, ...A(1.2, .4, -.3), lL: [.06, .12, .42], lR: [.25, -.9, .3], fR: 0, sq: 1, tail: .5 }],
+    [4, ALT_END]
+  ], tb => altPivot({ spin: spinOf(1, 1, seg(tb, .95, 2)) }, .12, -.1, on(tb)));
+  ALT.spd['1.1'] = .8;
+}
+{ // 1.2 · pião do paletó: em pé na ponta dos dois patins, os braços bem abertos (o paletó voando); para de frente no tempo 3
+  // com os braços em V
+  ALT.clips['1.2'] = clip(4, [
+    [.5, SPIN_IN],
+    [1, { lean: 0, side: 0, tw: 0, hd: -.15, ...A(1.62, 0, 0), lL: [.1, HP, .1], lR: [.1, -HP, .12], fL: .95, fR: .95, sq: 1.05, tail: .9 }],
+    [2.5, { ...A(1.72, .1, 0) }],
+    [3, { hd: -.4, ...A(2.45, 0, -.05), sq: 1.09, tail: 1 }],
+    [3.5, { sq: 1.06 }],
+    [3.8, { lean: .25, hd: -.2, ...A(1.6, .3, -.2), lL: [.06, .12, .4], lR: [.06, .12, .4], fL: 0, fR: 0, sq: .98, tail: .6 }],
+    [4, ALT_END]
+  ], spinRoot(3, .8, 3));
+  ALT.spd['1.2'] = .5;
+}
+{ // 1.3 · ponta dos pés: giro rápido que trava de uma vez na ponta dos dois patins, as mãos nas lapelas; segura um tempo
+  const LAP = A(.9, -.25, -1.95);
+  const snap = u => u < .4 ? u * u / .64 : (2 * u - .4) / 1.6;   // acelera e segue na mesma velocidade até travar (pico de 1,25x a média)
+  ALT.clips['1.3'] = clip(4, [
+    [.5, SPIN_IN],
+    [.95, { lean: .05, side: 0, tw: 0, hd: 0, ...LAP, lL: [.03, 0, .05], lR: [.12, 2.4, .25], fL: .8, fR: .8, sq: 1.03, tail: .8 }],
+    [2, { lean: -.06, hd: .12, lL: [.03, 0, .02], lR: [.03, 0, .02], fL: 1.25, fR: 1.25, sq: 1.1, tail: 1 }],
+    [3, { sq: 1.07 }],
+    [3.5, { lean: .28, hd: -.1, ...A(1.1, .3, -.3), lL: [.08, .15, .5], lR: [.08, .15, .5], fL: 0, fR: 0, sq: .96, tail: .5 }],
+    [4, ALT_END]
+  ], tb => { const d = tb - 2; return { spin: TAU * 2 * snap(seg(tb, .7, 2)) + (d > 0 ? .12 * Math.sin(d * 9) * Math.exp(-d * 5) : 0) }; });
+  ALT.spd['1.3'] = .6;
+}
+{ // 1.5 · Pião Cossaco de Pelúcia: agachado na ponta do patim esquerdo, a perna direita esticada para o lado varrendo a pista
+  const COS = { lean: .25, side: -.15, tw: 0, hd: -.1, aL: [1.55, .1, -.1], aR: [1.45, -.1, -.1], lL: [1.65, HP - .3, 2.72], lR: [1.18, 0, .04], fL: .1, fR: 0, sq: .96, tail: .7 };
+  const on = tb => sm(.5, 1, tb) * (1 - sm(3.3, 3.8, tb));
+  ALT.clips['1.5'] = clip(4, [
+    [.4, { lean: .5, hd: 0, ...A(.7, -.6, -.3), lL: [.1, .2, .8], lR: [.1, .2, .8], sq: .88 }],
+    [1, COS],
+    [2, { side: -.3, aL: [1.2, .1, -.1], aR: [1.9, -.1, -.1] }],
+    [3, { side: -.15, aL: [1.55, .1, -.1], aR: [1.45, -.1, -.1] }],
+    [3.2, {}],
+    [3.7, { lean: .32, side: 0, hd: -.15, ...A(1.35, .3, -.2), lL: [.12, HP, .55], lR: [.14, .1, .4], fL: 0, sq: .98, tail: .5 }],
+    [4, ALT_END]
+  ], tb => altPivot({ spin: spinOf(3, 3, seg(tb, .75, 3.45)) }, .24, -.07, on(tb)));
+  ALT.spd['1.5'] = .35;
+  // o patim da perna esticada risca um aro na pista e levanta pelúcia
+  ALT.fx['1.5'] = (pl, an) => {
+    const U_ = pl.uni, v = new THREE.Vector3(), m = new THREE.Mesh(new THREE.TorusGeometry(1.5 * U_.H / 1.73, .035, 3, 30), psxMat({ color: 0xffa8dc, additive: true, emissive: 1, opacity: 0, side: DS }));
+    m.rotation.x = HP; m.position.y = .05;
+    an.fx.push(addFx(m, U_.root, MEAS * 1.05, (k, a, dt, al) => {
+      setOpacity(m, .65 * sm(.2, .32, k) * (1 - sm(.74, .86, k)) * al);
+      if (k < .22 || k > .78) return;
+      U_.feet[2].getWorldPosition(v);
+      for (let i = cnt(dt * 55); i > 0; i--) emit(v.x, .06, v.z, rnd(-.3, .3), rnd(.3, .9), rnd(-.3, .3), rnd(.4, .8), rnd(.08, .13), Math.random() < .5 ? C_PINK : C_WHITE, 1, 1.5);
+    }));
+  };
+}
+{ // 1.6 · Pião Sentado do Paletó de Lantejoulas: sentado bem baixo na ponta de UM patim, a outra perna recolhida na frente
+  // e os braços abertos como asas; desce depressa, gira muitas voltas lá embaixo e só sobe no fim
+  const SIT = { lean: .62, side: -.28, tw: .15, hd: -.45, aL: [2.08, -.15, -.05], aR: [1.12, .25, -.05], lL: [1.75, HP, 2.75], lR: [2.15, HP - .25, 1.4], fL: .1, fR: .3, sq: .94, tail: .9 };
+  const on = tb => sm(.4, .9, tb) * (1 - sm(3.2, 3.75, tb));
+  ALT.clips['1.6'] = clip(4, [
+    [.35, { lean: .45, hd: 0, ...A(.8, -.5, -.3), lL: [.1, .2, .7], lR: [.1, .2, .7], sq: .9 }],
+    [.9, SIT],
+    [2, { side: -.18, aL: [1.9, -.15, -.05], aR: [1.3, .25, -.05] }],
+    [3.1, SIT],
+    [3.7, { lean: .32, side: 0, tw: 0, hd: -.15, ...A(1.35, .3, -.2), lL: [.12, HP, .55], lR: [.12, HP, .5], fL: 0, fR: 0, sq: .98, tail: .5 }],
+    [4, ALT_END]
+  ], tb => altPivot({ spin: spinOf(5, 5, seg(tb, .6, 3.6)) }, .12, .02, on(tb)));
+  ALT.spd['1.6'] = .25;
+  // lantejoulas soltando das duas mãos enquanto gira lá embaixo
+  ALT.fx['1.6'] = (pl, an) => {
+    const U_ = pl.uni, v = new THREE.Vector3();
+    const hand = (h, n) => { h.getWorldPosition(v); for (let i = n; i > 0; i--) emit(v.x, v.y, v.z, rnd(-.5, .5), rnd(.3, 1.1), rnd(-.5, .5), rnd(.5, .9), rnd(.06, .1), PALETTE[(Math.random() * 6) | 0], 1.6, 1); };
+    an.fx.push(addFx(null, null, MEAS * 1.05, (k, a, dt) => { if (k > .2 && k < .84) { hand(U_.handL, cnt(dt * 45)); hand(U_.handR, cnt(dt * 45)); } }));
+  };
+}
 // @@/ALT-SPINS@@
 
 // saltos (chaves 2.x): ALT.jumps (ou ALT.clips), ALT.spd, ALT.fx
 // @@ALT-JUMPS@@
+// Saltos pequenos e cheios de pose: os tempos e a altura ficam em ALT.jumps (efeitos e câmera); o clipe de cada um é próprio.
+// altJumpRoot: a parábola do salto, o giro e a torção da preparação (como em jumpClip); f, opcional, acrescenta o resto
+const altJumpRoot = (J, f) => tb => {
+  const s = seg(tb, J.tA, J.tL), w = J.wind || 0;
+  const o = { ty: tb > J.tA && tb < J.tL ? J.h * 4 * s * (1 - s) : 0, spin: TAU * J.rot * s, yaw: tb < J.tA ? -w * sm(.3, J.tA, tb) : -w * (1 - s) };
+  return f ? f(o, tb, s) : o;
+};
+{ // 2.1 · chute alto: pulinho com a perna direita chutando alto para a frente e o braço esquerdo jogado para trás
+  const J = ALT.jumps['2.1'] = { tA: 1.25, tL: 2, rot: 0, h: .6 };
+  const KICK = { lean: -.18, side: 0, tw: 0, hd: -.2, aL: [2.3, -1.0, -.15], aR: [1.35, 1.35, -.25], lL: [.18, -HP, .25], lR: [1.78, HP - .12, .02], fL: .7, fR: .3, sq: 1.05, tail: 1 };
+  ALT.clips['2.1'] = clip(4, [
+    [.5, { lean: .4, side: 0, tw: .15, hd: -.05, aL: [.9, .9, -.4], aR: [1.0, -.5, -.3], lL: [.1, .2, .6], lR: [.4, -1.1, .3], sq: .95 }],
+    [.9, { lean: .42, tw: 0, hd: .05, aL: [1.0, 1.2, -.5], aR: [.9, -1.0, -.3], lL: [.7, HP, 1.25], lR: [.75, -HP, .9], sq: .87 }],
+    [1.25, { lean: .05, hd: -.1, aL: [1.2, .2, -.3], aR: [1.3, 1.3, -.5], lL: [.04, 0, .05], lR: [1.0, HP, .5], fL: .6, sq: 1.12 }],
+    [1.5, KICK], [1.75, KICK],
+    [2, { lean: .2, hd: -.1, aL: [1.5, -.5, -.2], aR: [1.3, .9, -.3], lL: [.35, HP, .65], lR: [.9, HP, .5], fL: 0, fR: 0, sq: .88, tail: .7 }],
+    [2.3, { lean: .35, ...A(1.3, .4, -.2), lL: [.45, HP, .85], lR: [.25, HP, .5], sq: .95 }],
+    [3, { lean: .36, hd: -.2, ...A(1.2, .5, -.25), lL: [.1, .2, .45], lR: [.3, -1.0, .25], sq: 1, tail: .5 }],
+    [4, ALT_END]
+  ], altJumpRoot(J));
+}
+{ // 2.2 · salto girado: uma volta no ar com os braços bem abertos e as pernas juntas; cai nos dois patins
+  const J = ALT.jumps['2.2'] = { tA: 1.15, tL: 2.05, rot: 1, h: .75, wind: .35 };
+  const AIR = { lean: -.08, side: .1, hd: -.3, aL: [1.82, 0, 0], aR: [1.5, 0, 0], lL: [.06, HP, .05], lR: [.1, -HP, .3], fL: .8, fR: .8, sq: 1.05, tail: 1 };
+  ALT.clips['2.2'] = clip(4, [
+    [.5, { lean: .4, side: .1, tw: -.25, hd: -.1, aL: [1.0, .9, -.35], aR: [1.0, -.4, -.3], lL: [.08, .15, .55], lR: [.2, -.6, .4] }],
+    [.8, { lean: .45, side: 0, tw: -.2, hd: .1, aL: [.9, 1.5, -.5], aR: [.9, -1.1, -.3], lL: [.75, HP, 1.35], lR: [.75, HP, 1.35], sq: .86 }],
+    [1.15, { lean: .05, tw: 0, hd: -.1, ...A(1.5, .3, -.1), lL: [.04, 0, .05], lR: [.04, 0, .05], fL: .7, fR: .7, sq: 1.13 }],
+    [1.4, AIR], [1.85, AIR],
+    [2.05, { lean: .2, hd: -.1, ...A(1.6, .1, -.05), lL: [.4, HP, .75], lR: [.4, HP, .75], fL: 0, fR: 0, sq: .88, tail: .7 }],
+    [2.4, { lean: .3, ...A(1.5, .2, -.1), lL: [.5, HP, .95], lR: [.5, HP, .95], sq: .94 }],
+    [3.1, { lean: .34, hd: -.2, ...A(1.3, .4, -.2), lL: [.1, .2, .45], lR: [.2, -.6, .3], sq: 1, tail: .5 }],
+    [4, ALT_END]
+  ], altJumpRoot(J));
+}
+{ // 2.3 · salto de corrida: uma passada larga, sai do chão pela perna da frente e voa com ela esticada e a de trás dobrada
+  // (stag), os braços abertos; cai na mesma perna (o apoio não troca no ar, a subida fica lisa)
+  const J = ALT.jumps['2.3'] = { tA: 1, tL: 2.1, rot: 0, h: .95 };
+  const AIR = { lean: .12, side: 0, tw: 0, hd: -.3, aL: [1.75, .5, -.05], aR: [1.5, -.7, -.05], lL: [.8, HP, .1], lR: [.7, -HP, 1.15], fL: .95, fR: .6, sq: 1.04, tail: 1 };
+  ALT.clips['2.3'] = clip(4, [
+    [.5, { lean: .5, tw: .15, hd: -.05, aL: [1.0, -.9, -.3], aR: [1.1, 1.2, -.5], lL: [.45, HP, .95], lR: [.8, -HP, .1], sq: .92 }],
+    [1, { lean: .28, tw: 0, hd: -.15, aL: [1.4, .9, -.2], aR: [1.3, -.9, -.2], lL: [.06, HP, .06], lR: [.6, -HP, 1.0], fL: .7, fR: .5, sq: 1.1 }],
+    [1.35, AIR], [1.8, AIR],
+    [2.1, { lean: .3, hd: -.15, aL: [1.5, .4, -.1], aR: [1.45, -.5, -.1], lL: [.4, HP, .75], lR: [.75, -HP, 1.05], fL: 0, fR: 0, sq: .88, tail: .7 }],
+    [2.5, { lean: .42, ...A(1.5, .2, -.1), lL: [.5, HP, .95], lR: [1.0, -HP, .5], sq: .95 }],
+    [3.2, { lean: .38, hd: -.25, ...A(1.3, .4, -.15), lL: [.2, HP, .45], lR: [.7, -HP, .3], sq: 1, tail: .5 }],
+    [4, ALT_END]
+  ], altJumpRoot(J, (o, tb) => { o.tz = .55 * (sm(J.tA - .1, J.tL, tb) - sm(J.tL + .2, 3.9, tb)); return o; }));
+  ALT.spd['2.3'] = 4.6;
+}
 // @@/ALT-JUMPS@@
 
 // figuras a dois (chaves com nome: 0.5, 0.6, 1.5, 1.6): ALT.duo
