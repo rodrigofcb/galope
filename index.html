@@ -871,7 +871,7 @@ const isCJK = s => /[\u3000-\u9fff\uff00-\uffef]/.test(s), CANVAS_CJK = '"PingFa
 const fmt = n => Math.round(n).toLocaleString(LOCALE[OPT.lang] || 'pt-BR');
 
 /* ============================== mapa da música ============================== */
-const APP_VERSION = '22';   // subir junto com VERSION em sw.js a cada publicação
+const APP_VERSION = '23';   // subir junto com VERSION em sw.js a cada publicação
 const BPM = 120, BEAT = 60 / BPM, MEAS = BEAT * 4, S8 = BEAT / 2, S16 = BEAT / 4;
 const BLOCK_START = [4, 14, 24], TOTAL_MEAS = 36;
 // manobra de cada etapa do bloco: [tipo (0 deslize, 1 giro, 2 salto), nível dentro do tipo]
@@ -5710,7 +5710,7 @@ function stSet(st, tm) {
 /* ============================== jogadores ============================== */
 const WIN_P = .065, WIN_G = .14, WIN_X = .22;
 const state = { screen: 'title', paused: false, demo: false, two: false, songT: 0, clockInit: false, mi: -1, bi: -1, ended: false, manual: false, offset: store.get('offset', 0) / 1000 };
-const album = new Set((store.get('album', []) || []).filter(x => /^(n:)?d?[0-2]\.[0-2]$/.test(x)));
+const album = new Set((store.get('album', []) || []).filter(x => /^(n:|b:)?d?[0-2]\.[0-2]$/.test(x)));   // ids: fase 1 sem prefixo, 'n:' fase 2, 'b:' fase 3
 const PL = [];
 let ACTIVE = [];
 let preview = null;
